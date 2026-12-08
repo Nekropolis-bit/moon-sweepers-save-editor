@@ -4,7 +4,7 @@ Save game editor for **Moon Sweepers** (DragDropGames, Unity IL2CPP, Steam app 5
 
 Unofficial fan tool, not affiliated with DragDropGames.
 
-[![Latest release](https://img.shields.io/github/v/release/Yukitus86/moon-sweepers-save-editor?label=release)](../../releases/latest)
+[![Latest release](https://badgen.net/github/tag/Yukitus86/moon-sweepers-save-editor?label=release&color=blue)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Yukitus86/moon-sweepers-save-editor/total)](../../releases)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6)
 ![Linux x64](https://img.shields.io/badge/Linux-x64-FCC624)
