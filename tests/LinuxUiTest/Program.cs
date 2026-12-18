@@ -17,6 +17,19 @@ if (args.Length != 1 || !Directory.Exists(Path.Combine(args[0], "MoonSessions"))
     return 2;
 }
 string root = args[0];
+// The case from a user report: belts at Mk 4 (Belt Motors 3). Finishing the belt research must make the faster ones usable.
+{
+    var store = new SaveStore(root);
+    var first = store.LoadSlots().First(s => s.CanEdit);
+    var d = first.Data!.Reread();
+    if (d.Research is { Enabled: true } r)
+    {
+        r.SetDone(GameData.Research.ToDictionary(p => p.Id, p => p.Id is "brushes" or "packaging" or "junctions" or "energy" or "chamber" or "robots1" or "robots2" or "junctions3"));
+        d.SetNodeLevel("logi.belts", 3);
+        d.SetNodeLevel("gear.belt", 2);
+        store.Save(first, d);
+    }
+}
 App.ParseArgs(["--root", root, "--lang", "en"]);
 AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
 
@@ -57,13 +70,22 @@ tabs.SelectedIndex = 1; Pump();
 var statBox = All<TextBox>(Named<ItemsControl>("StatItems")).First();
 statBox.Focus(); statBox.Text = "1,234.50"; save.Focus(); Pump();
 
-// Tools: hand brush to level 1, hotbar slot 2 = toothbrush.
+// Tools: hand brush to level 1, hotbar slot 2 = toothbrush (also if another slot had it before).
 tabs.SelectedIndex = 4; Pump();
 var toolRow = All<ContentPresenter>(Named<ItemsControl>("ToolItems")).First(p => p.DataContext is ToolRow { Id: "hand_brush" });
 All<LevelBar>(toolRow).First().Value = 1;
 var hotbarCombo = All<ComboBox>(Named<ItemsControl>("HotbarItems")).ElementAt(1);
 hotbarCombo.SelectedItem = new Choice("toothbrush");
 Pump();
+var hotbar = Named<ItemsControl>("HotbarItems").Items.OfType<HotbarSlotRow>().ToList();
+bool slotWasLocked = hotbar[5].Locked;
+All<ComboBox>(Named<ItemsControl>("HotbarItems")).ElementAt(5).SelectedItem = new Choice("toothbrush"); Pump();
+Check(hotbar[5].Tool == "toothbrush" && hotbar.Count(h => h.Tool == "toothbrush") == 1, "a tool moves to the new slot instead of being there twice");
+Check(!hotbar[5].Locked, $"slot 6 usable (was locked: {slotWasLocked}), Tool Belt raised");
+hotbarCombo.SelectedItem = new Choice("toothbrush"); Pump();
+All<LevelBar>(All<ContentPresenter>(Named<ItemsControl>("ToolItems")).First(p => p.DataContext is ToolRow { Id: "toothbrush" })).First().Value = 0; Pump();
+Named<ComboBox>("EquippedBox").SelectedItem = new Choice("toothbrush"); Pump();
+Check(Named<ComboBox>("SelectedSlotBox").SelectedIndex == 1, "the tool in hand is the one in the active slot");
 
 // Tree: "+" on the first node.
 tabs.SelectedIndex = 3; Pump();
@@ -77,10 +99,56 @@ string? project = null;
 if (before.Research is { Enabled: true })
 {
     tabs.SelectedIndex = 2; Pump();
-    var researchItem = All<ContentPresenter>(Named<ItemsControl>("ResearchItems")).Last(p => p.DataContext is ResearchRow { Done: false } && All<CheckBox>(p).Any());
-    project = ((ResearchRow)researchItem.DataContext!).Id;
-    var box = All<CheckBox>(researchItem).First();
-    box.IsChecked = true; box.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+    var stages = Named<ListBox>("ResearchStages");
+    Check(stages.Items.OfType<SectionVm>().Sum(s => s.Rows.Count) == GameData.Research.Count, "all projects are in the tree");
+    int nodesShown = 0;
+    for (int i = 0; i < stages.ItemCount; i++)
+    {
+        stages.SelectedIndex = i; Pump();
+        nodesShown += All<ListBoxItem>(Named<ListBox>("ResearchTree")).Count(n => n.Bounds is { Width: > 80, Height: > 40 });
+        var boxes = All<ListBoxItem>(Named<ListBox>("ResearchTree")).Select(n => n.Bounds).ToList();
+        Check(!boxes.SelectMany((a, x) => boxes.Skip(x + 1).Select(b => a.Intersects(b))).Any(hit => hit), $"stage {i + 1}: no boxes on top of each other");
+    }
+    Check(nodesShown == GameData.Research.Count, $"{nodesShown} boxes drawn");
+    Button Toggle(string id) => All<Button>(All<ListBoxItem>(Named<ListBox>("ResearchTree")).First(n => n.DataContext is ResearchRow r && r.Id == id)).First();
+    var belts = nodeSections().SelectMany(s => s.Rows).OfType<NodeRow>().First(n => n.Id == "logi.belts");
+    Check(belts.Level == 3, "belts start at Mk 4");
+    // Research finished earlier, upgrade missing: the details say so and fix it with one click.
+    var upgrades = nodeSections().SelectMany(s => s.Rows).OfType<NodeRow>().ToDictionary(n => n.Id);
+    // Every upgrade that research unlocks, set back to what is free from the start.
+    var linked = GameData.Research.SelectMany(p => GameData.NodeLevelsOf(p.Id)).GroupBy(u => u.Id).ToDictionary(g => g.Key, g => g.Max(u => u.Level));
+    Check(linked.Count == 20 && linked.All(u => upgrades[u.Key].Max == u.Value), $"{linked.Count} upgrades hang on research, up to their highest level");
+    foreach (string id in linked.Keys) upgrades[id].Level = 0;
+    belts.Level = 1; Pump();
+    Named<ListBox>("ResearchStages").SelectedIndex = 1; Pump();
+    Named<ListBox>("ResearchTree").SelectedItem = Named<ListBox>("ResearchTree").Items.OfType<ResearchRow>().First(r => r.Id == "junctions3"); Pump();
+    var details = (ResearchRow)Named<HudCard>("ResearchDetails").DataContext!;
+    Check(details is { Id: "junctions3", UpgradesMissing: true }, "details warn: " + details.UpgradeText);
+    Click(All<Button>(Named<HudCard>("ResearchDetails")).First(b => (string?)b.Content == Text.Of("UpgradesBuy")));
+    Check(belts.Level == 3 && !details.UpgradesMissing, "one click raises Belt Motors to 3");
+    Named<ListBox>("ResearchStages").SelectedIndex = 5; Pump();
+    project = "hyper";
+    Click(Toggle(project));
+    Check(belts.Level == 7, $"finishing Hyper belts raises Belt Motors to {belts.Level}");
+    Click(Toggle(project));
+    Check(belts.Level == 6, $"taking it back leaves {belts.Level} for Express belts");
+    // Switched off: research only.
+    var also = Named<CheckBox>("ResearchUpgrades");
+    also.IsChecked = false; also.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+    Click(Named<Button>("QuickResearch"));
+    Check(belts.Level == 3 && upgrades["gear.jetpack"].Level == 0, "switched off: upgrades stay as they were");
+    also.IsChecked = true; also.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+    Check(belts.Level == 7, "\"Research everything\" raises Belt Motors to 7");
+    // Projects finished in the save before are not touched, except through the button; so leave those out here.
+    var fromNow = window.FindControl<ListBox>("ResearchStages")!.Items.OfType<SectionVm>().SelectMany(s => s.Rows).OfType<ResearchRow>().Where(r => r.Changed).SelectMany(r => GameData.NodeLevelsOf(r.Id)).ToList();
+    var missing = fromNow.Where(u => upgrades[u.Id].Level < u.Level).ToList();
+    Check(missing.Count == 0 && fromNow.Count > 15, $"{fromNow.Count} upgrades set with their research" + string.Concat(missing.Select(m => " MISSING " + m.Id)));
+    Named<ListBox>("ResearchTree").SelectedItem = Named<ListBox>("ResearchTree").Items.OfType<ResearchRow>().First(r => r.Id == project); Pump();
+    Check(Named<HudCard>("ResearchDetails").DataContext is ResearchRow { Id: "hyper", UpgradesMissing: false }, "details show the chosen project");
+    var jump = All<Button>(Named<HudCard>("ResearchDetails")).First(b => b.DataContext is ResearchRow { Id: "express" });
+    Click(jump);
+    Check(Named<ListBox>("ResearchTree").SelectedItem is ResearchRow { Id: "express" }, "link in the details jumps to that project");
+    IEnumerable<SectionVm> nodeSections() => Named<ItemsControl>("NodeItems").Items.OfType<SectionVm>();
     Named<ComboBox>("DifficultyBox").SelectedItem = new DifficultyChoice(1); Pump();
 }
 
@@ -141,6 +209,14 @@ if (project is not null)
 }
 var levels = after.ToolLevels.First(l => l.Owner == "local");
 Check(levels.Levels.First(l => l.Id == "hand_brush").Level == 1, "hand brush level 1");
+Check(after.ToolContainerLevel("toothbrush") == 0, "toothbrush without container upgrade");
+Check(levels.Equipped == "toothbrush" && after.Hotbars.First(h => h.Owner == "local").Selected == 1, "toothbrush in hand, slot 2 active");
+if (project is not null)
+{
+    Check(after.NodeLevel("logi.belts") == 7, "Belt Motors 7 on disk");
+    Check(!after.Research!.Queue.Any(after.Research.IsDone) && after.Research.Active == "", "lab is not working on finished projects");
+}
+Check(after.Problems().Count == 0, "nothing in the save that the game refuses: " + string.Join(", ", after.Problems()));
 Check(after.Hotbars.First(h => h.Owner == "local").Slots[1] == "toothbrush", "hotbar slot 2 = toothbrush");
 int expected = Math.Min(oldLevel + 1, node.Max);
 Check(after.Trees.First(t => t.Owner == "local").Nodes.First(n => n.Id == node.Id).Level == expected, $"{node.Id} level {expected}");

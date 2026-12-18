@@ -105,6 +105,8 @@ public sealed class SaveStore(string root)
         var check = SessionData.Parse(newRaw, parts);
         foreach (var (name, essential) in Manifest.Dependencies(newRaw, parts))
             if (essential && parts(name) is null) throw new MissingPartException(name);
+        var problems = check.Problems().Distinct().Except(ProblemsOf(oldRaw, onDiskParts)).ToList();
+        if (problems.Count > 0) throw new InvalidDataException(Loc.T("ErrWouldBreak", string.Join(", ", problems)));
         byte[] encoded = MoonContainer.Encode(newRaw);
 
         string backupDir = Backup(slot);
@@ -133,6 +135,12 @@ public sealed class SaveStore(string root)
             throw new InvalidDataException(Loc.T("ErrVerify"));
         }
         return backupDir;
+    }
+
+    static IReadOnlyList<string> ProblemsOf(byte[] raw, Func<string, byte[]?> parts)
+    {
+        try { return SessionData.Parse(raw, parts).Problems(); }
+        catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException) { return []; }
     }
 
     static bool IsTemporary(string name) => TemporaryFiles.Any(t => name.EndsWith(t, StringComparison.OrdinalIgnoreCase));

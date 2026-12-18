@@ -204,11 +204,12 @@
             <Setter Property="Padding" Value="13,7" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
                             <l:Glyph Icon="{Binding (l:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="15" Height="15"
                                      IsVisible="{Binding (l:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"
@@ -363,6 +364,26 @@
             <Setter Property="Background" Value="{StaticResource AccentSoft}" />
             <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
         </Style>
+        <!-- Nodes of the research tree: the chosen one has an orange frame, as in the game -->
+        <Style Selector="ListBox.tree">
+            <Setter Property="AutoScrollToSelectedItem" Value="False" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="ListBox.tree ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <Border Name="frame" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent" IsHitTestVisible="False" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.tree ListBoxItem:pointerover /template/ Border#frame"><Setter Property="BorderBrush" Value="{StaticResource LineHot}" /></Style>
+        <Style Selector="ListBox.tree ListBoxItem:selected /template/ Border#frame"><Setter Property="BorderBrush" Value="#FF7A1F" /></Style>
         <!-- Table rows -->
         <Style Selector="ListBox.plain ListBoxItem">
             <Setter Property="Padding" Value="0" />

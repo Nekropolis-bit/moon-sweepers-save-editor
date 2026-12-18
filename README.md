@@ -11,12 +11,12 @@ Unofficial fan tool, not affiliated with DragDropGames.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!TIP]
-> **✔ Update 3.0.0: Moon Sweepers 1.1, new design & complete backups**
-> Completely new look with an overview page. Opens and edits the new worlds of game version 1.1, new **Research** page, new tools and vehicles. Backups now include the terrain files, so they can always be restored. See [3.0.0](../../releases/tag/v3.0.0).
-> Made for the game update of 17 December 2026 (checked with a world saved by Steam build 27483193). Version 2.2.0 does not see 1.1 worlds.
+> **✔ Update 3.1.0: research tree, and belts up to Mk 8**
+> The **Research** page is a tree like in the game's lab. Finishing research now also sets the upgrades that go with it: before, conveyor belts stayed at their old Mark (e.g. Mk 4) even with all research done. Also fixes edits that could make the game refuse a save. See [3.1.0](../../releases/tag/v3.1.0).
+> Checked in the game with Moon Sweepers 1.1.1 (Steam build 27515146). Version 2.2.0 and older do not see 1.1 worlds.
 
 > [!NOTE]
-> **🐧 Linux players: does 3.0.0 work for you?**
+> **🐧 Linux players: does 3.1.0 work for you?**
 > I can't test Linux myself. Please fill in the short [Linux test report](../../issues/new?template=linux-test-report.yml), **also when everything works**. Then I can mark it as tested in the [Linux](#linux) section. Thanks!
 
 ![Overview page](docs/overview.png)
@@ -27,9 +27,9 @@ Unofficial fan tool, not affiliated with DragDropGames.
 |------|---------------------|
 | **Overview** | Your world at a glance: cleaned share of the moon, research, upgrades, tools, vehicles, storage; quick actions for the most common edits |
 | **Money** | Team balance with quick buttons, other accounts, pending kilograms, delivered and launched dust |
-| **Tools** | Own any tool (unlock all), tool levels 1–3, equipped tool, the 6 hotbar slots and the active slot; tools added by mods are shown too |
+| **Tools** | Own any tool (unlock all), container levels 0–3, equipped tool, the 6 hotbar slots and the active slot; tools added by mods are shown too |
 | **Upgrades** | All 25 nodes of the upgrade tree (cleaning, economy, gear, suit, logistics), one by one or all at once, up to the game's maximum; nodes added by mods are shown too |
-| **Research** | All 47 research projects of version 1.1, one by one (with the projects they need) or all at once; the world's difficulty |
+| **Research** | The research tree of version 1.1 with all 47 projects: what each one unlocks, needs and leads to; finish them one by one (with the projects they need and the matching upgrades) or all at once; the world's difficulty |
 | **Vehicles** | Upgrade levels of every owned vehicle (Tuned Motors, Big Hopper, Turbo Kit, Cruise Control, Suction Control, Quick Release, Floodlights), all to max, remove a vehicle |
 | **Objects** | Everything placed in the world with type and position; remove J.O.O.N.A.S., robot vacuums Mk I/II and packagers together with their storage |
 | **Storage** | Contents of the silo, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
@@ -40,7 +40,7 @@ Also:
 
 - Lists every save slot with balance, regions, play time and last played date, including the slots of the [Mars Sweepers](https://www.nexusmods.com/moonsweepers/mods/148) mod
 - Size and SHA256 checksum are recalculated, so the game does not fall back to `session.moon.bak`
-- Only writes a save if the edited data parses again; anything the editor does not understand is copied byte for byte
+- Only writes a save if the edited data parses again and passes rules the game checks when loading; anything the editor does not understand is copied byte for byte
 - Refuses to save while the game is running, or when the game wrote the save after the editor loaded it
 - English (default) and German, switchable with EN / DE at the top right
 - Single exe, no installation, no .NET runtime needed
@@ -84,7 +84,7 @@ The game keeps most of the terrain in separate files and deletes those its curre
 
 Notes:
 
-- Tool levels go up to 3. Each upgrade node goes up to the game's own maximum; the game lowers anything above when loading.
+- Container levels of tools go from 0 to 3. Research only allows buying an upgrade in the game; the editor sets the matching upgrades together with the research (switch on the Research page). Each upgrade node goes up to the game's own maximum; the game lowers anything above when loading.
 - Vehicles are bought in the game; the editor only changes their upgrade levels or removes them (no refund).
 - Other placed objects (solar panels, presses, pressure chambers, capsule catchers, garages) are listed on the Objects page but locked, because they have more save data that is not fully known yet.
 - `slot.json` is only the main-menu preview. The editor updates its `dollars`; play time there is overwritten by the game.
@@ -134,11 +134,11 @@ A separate Linux build, made on request of a user. The automatic backups work th
 
 | Version | Linux status |
 |---------|--------------|
-| 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
+| 3.1.0, 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
 | 2.2.0, 2.1.0 | ☐ not tested yet |
 | 2.0.1 | ☑ works, reported by Linux players on Steam |
 
-**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.0.0, the box above gets ticked.
+**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.1.0, the box above gets ticked.
 
 1. Download `MoonSweeperEditor-linux-x64.tar.gz` from the [latest release](../../releases/latest).
 2. Close the game, then:

@@ -406,3 +406,60 @@ public sealed class CardGrid : Panel
         return final;
     }
 }
+
+/// <summary>Puts the research projects of a stage at their places in the tree.</summary>
+public sealed class TreePanel : Panel
+{
+    List<ResearchRow> Rows => [.. Children.Select(c => c.DataContext).OfType<ResearchRow>()];
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var rows = Rows;
+        double width = double.IsInfinity(available.Width) ? 900 : available.Width;
+        var size = new Size(ResearchMap.Widths(rows, width).Node, ResearchMap.NodeHeight);
+        foreach (var c in Children) c.Measure(size);
+        return new Size(width, ResearchMap.Height(rows));
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var (node, gap) = ResearchMap.Widths(Rows, final.Width);
+        foreach (var c in Children)
+            if (c.DataContext is ResearchRow r) c.Arrange(new Rect(r.Column * (node + gap), r.Line * ResearchMap.LineHeight, node, ResearchMap.NodeHeight));
+        return final;
+    }
+}
+
+/// <summary>The lines of the research tree, drawn behind a <see cref="TreePanel"/> of the same size.</summary>
+public sealed class TreeLines : Control
+{
+    IReadOnlyList<ResearchRow> rows = [];
+    ResearchRow? selected;
+    public IReadOnlyList<ResearchRow> Rows { get => rows; set { rows = value; InvalidateVisual(); } }
+    public ResearchRow? Selected { get => selected; set { selected = value; InvalidateVisual(); } }
+
+    public TreeLines() => IsHitTestVisible = false;
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Row.AnyChanged += InvalidateVisual; }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Row.AnyChanged -= InvalidateVisual; }
+
+    public override void Render(DrawingContext dc)
+    {
+        // Lines of the chosen project last, on top of the others.
+        foreach (var link in ResearchMap.Links(rows, Bounds.Width).OrderBy(l => l.From == selected || l.To == selected))
+        {
+            var style = ResearchMap.StyleOf(link, selected);
+            var brush = Ui.Parse(style.Colour).Alpha(style.Opacity).Brush();
+            var pen = new Pen(brush, style.Width, style.Dashed ? new DashStyle([3, 2], 0) : null, lineJoin: PenLineJoin.Round);
+            var g = new StreamGeometry();
+            using (var x = g.Open())
+            {
+                x.BeginFigure(new Point(link.Corners[0].X, link.Corners[0].Y), false);
+                foreach (var (px, py) in link.Corners.Skip(1)) x.LineTo(new Point(px, py));
+                x.EndFigure(false);
+            }
+            dc.DrawGeometry(null, pen, g);
+            var (ex, ey) = link.Corners[^1];
+            dc.DrawEllipse(brush, null, new Point(ex, ey), 3.5, 3.5);
+        }
+    }
+}

@@ -187,39 +187,6 @@ public sealed class NodeRow : Row
     internal void InitLevel(int lvl) => level = savedLevel = lvl;
 }
 
-/// <summary>One research project of a 1.1 world.</summary>
-public sealed class ResearchRow(ResearchInfo info, bool done) : Row
-{
-    readonly bool saved = done;
-    bool done = done;
-
-    public string Id { get; } = info.Id;
-    public IReadOnlyList<string> Needs { get; } = info.Needs;
-    public string Name => info.Name;
-    public string Material => Loc.T(info.Material);
-    public string Info => info.Info;
-    public string Icon => GameArt.ResearchIcon(Id);
-    public string MaterialKey => info.Material;
-
-    /// <summary>The other projects, to tell which ones this one still waits for.</summary>
-    internal IReadOnlyList<ResearchRow> All { get; set; } = [];
-    IEnumerable<ResearchRow> MissingNeeds => All.Where(r => !r.Done && Needs.Contains(r.Id));
-
-    public bool Done { get => done; set { if (Set(ref done, value)) foreach (var r in All) if (r == this || r.Needs.Contains(Id)) r.RaiseState(); } }
-    /// <summary>Not finished, but everything it needs is.</summary>
-    public bool Open => !done && !MissingNeeds.Any();
-    public bool Waiting => !done && MissingNeeds.Any();
-    public string NeedsText => Waiting ? Loc.T("ResearchNeeds", string.Join(", ", MissingNeeds.Select(r => r.Name))) : "";
-    public string Accent => done ? GameArt.ResearchSections.First(s => s.Key == MaterialKey).Accent : GameArt.Grey;
-
-    void RaiseState()
-    {
-        foreach (string name in new[] { nameof(Open), nameof(Waiting), nameof(NeedsText), nameof(Accent) }) Raise(name);
-    }
-    /// <summary>True if this differs from the save; only those projects are written.</summary>
-    public bool Changed => done != saved;
-}
-
 /// <summary>World difficulty as the save stores it.</summary>
 public sealed record DifficultyChoice(byte Level)
 {
@@ -262,7 +229,7 @@ public sealed class VehicleRow : Row
 }
 
 /// <summary>One object placed in the world; only kinds known to be safe can be marked for removal.</summary>
-public sealed class ObjectRow(PlacedObject o) : Row
+public sealed class ObjectRow(PlacedObject o, bool canRemove) : Row
 {
     bool delete;
 
@@ -271,7 +238,7 @@ public sealed class ObjectRow(PlacedObject o) : Row
     public string Name => GameData.FindObjectKind(Kind)?.Name ?? Loc.T("ObjectUnknown", Kind);
     public string Icon => GameArt.ObjectIcon(Kind);
     public string Position { get; } = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{o.X:0.0}, {o.Y:0.0}, {o.Z:0.0}");
-    public bool CanDelete => GameData.FindObjectKind(Kind)?.CanDelete == true;
+    public bool CanDelete => canRemove && GameData.FindObjectKind(Kind)?.CanDelete == true;
     public string Note => CanDelete ? (delete ? Loc.T("ObjectWillBeRemoved") : "") : Loc.T("ObjectNotSupported");
     public bool Delete
     {
@@ -351,13 +318,41 @@ public sealed class CanisterRow(Canister c) : Row
     public string Fill => Capacity > 0 ? (amount / Capacity).ToString("P0", Loc.Instance.Culture) : "–";
 }
 
-public sealed class HotbarSlotRow(int index, string tool) : Row
+public sealed class HotbarSlotRow : Row
 {
-    string tool = tool;
+    readonly int index;
+    readonly IReadOnlyList<HotbarSlotRow> all;
+    readonly NodeRow? belt;
+    string tool;
+
+    /// <summary>all: the whole hotbar. belt: the "Tool Belt" upgrade; the first two slots are always there, each level adds one.</summary>
+    public HotbarSlotRow(int index, string tool, IReadOnlyList<HotbarSlotRow> all, NodeRow? belt)
+    {
+        (this.index, this.tool, this.all, this.belt) = (index, tool, all, belt);
+        if (belt is not null) belt.PropertyChanged += (_, _) => { Raise(nameof(Locked)); Raise(nameof(Accent)); };
+    }
 
     public string Label => Loc.T("HotbarSlot", index + 1);
-    public string Number { get; } = (index + 1).ToString();
-    public string Tool { get => tool; set => Set(ref tool, value ?? ""); }
+    public string Number => (index + 1).ToString();
+    /// <summary>The slot is not there yet in the game.</summary>
+    public bool Locked => belt is not null && index > Math.Max(1, belt.Level);
+    public string LockedText => Loc.T("HotbarLocked", index);
+    public string Accent => Locked ? GameArt.Grey : GameArt.Violet;
+
+    /// <summary>
+    /// The game refuses a save with the same tool in two slots, so a tool moves instead of being there twice. Putting one
+    /// into a slot that is still locked also raises the Tool Belt.
+    /// </summary>
+    public string Tool
+    {
+        get => tool;
+        set
+        {
+            if (!Set(ref tool, value ?? "") || tool.Length == 0) return;
+            foreach (var other in all) if (other != this && other.tool == tool) other.Tool = "";
+            if (Locked) belt!.Level = index;
+        }
+    }
 }
 
 /// <summary>Storage filter entry; KindKey "" means all.</summary>

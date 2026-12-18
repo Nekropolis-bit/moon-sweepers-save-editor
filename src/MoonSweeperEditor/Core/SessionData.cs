@@ -30,6 +30,15 @@ public sealed class Hotbar
     public required string Owner { get; init; }
     public int Selected { get; set; }
     public List<string> Slots { get; } = [];
+
+    /// <summary>The game refuses a save with the same tool in two slots: the active slot keeps it, otherwise the first one.</summary>
+    internal void RemoveRepeats()
+    {
+        var order = Enumerable.Range(0, Slots.Count).OrderBy(i => i == Selected ? -1 : i);
+        var seen = new HashSet<string>();
+        foreach (int i in order)
+            if (Slots[i].Length > 0 && !seen.Add(Slots[i])) Slots[i] = "";
+    }
 }
 
 public sealed class Canister
@@ -102,7 +111,7 @@ public sealed class OwnedVehicle
 
 /// <summary>
 /// An object placed in the world (machine, solar panel, robot home, ...):
-///   int32 id, string owner, float x, float y, float z, float yaw, 12 bytes, int32 kind
+///   int32 id, string owner, float x, float y, float z, float yaw, double stored kg, int32 n × (string who, decimal kg), int32 kind
 /// Kept byte for byte; only removed when <see cref="Delete"/> is set.
 /// </summary>
 public sealed class PlacedObject
@@ -140,9 +149,10 @@ public sealed class PlacedObject
 ///   canisters     int32 n × (string key, double amount, double capacity)
 ///   conveyors     int32 nextId, int32 n × (int32, string, 48 bytes, byte k, k × 24 bytes, byte)
 ///                 (before the 2026-11-16 update: 48 bytes only, no k and no trailing byte)
-///   rotations     int32 n × 24 bytes, int32, int32
+///   poses         int32 n × (int32 object id, 4 × float rotation, int32 supporting object or 0), then int32, int32
 ///   tool levels   int32 n × (string owner, string equipped, int32 m × (string tool, int32 level, double))
 ///   upgrade tree  int32 n × (string owner, int32 m × (string node, int32 level))
+/// and behind it, see <see cref="ReadReferences"/>: anchors and switched-off robots
 ///
 /// Strings and decimals use the .NET BinaryWriter layout. Offsets move between saves, so the block is
 /// located by trying every "team" wallet entry and accepting only a parse that re-serializes byte-identically.
@@ -199,6 +209,9 @@ public sealed class SessionData
     /// <summary>Research state; null in saves before 1.1 and in worlds without research (creative).</summary>
     public ResearchState? Research { get; private set; }
 
+    /// <summary>True if a 1.1 save has research that was not recognised; it is kept as it is.</summary>
+    public bool ResearchUnread => Research is null && manifest?.Has(ResearchSection) == true;
+
     /// <summary>World difficulty (0 standard, 1 relaxed, 2 challenging); null if the save has none.</summary>
     public byte? Difficulty { get; set; }
 
@@ -208,7 +221,8 @@ public sealed class SessionData
     readonly Manifest? manifest;
     readonly Func<string, byte[]?> loadPart;
     readonly int[] sectionEnds = [];
-    byte[] piles = [], conveyors = [], rotations = [];
+    byte[] piles = [], conveyors = [], poses = [], regionLayout = [];
+    const int PoseSize = 24, PoseSupport = 20;
     int nextObjectId;
     int vehicleListOffset = -1;
     bool legacyConveyors;
@@ -338,6 +352,7 @@ public sealed class SessionData
             byte[] again = data.SerializeBlock();
             if (!again.AsSpan().SequenceEqual(data.Stream.AsSpan(start, data.End - start))) return null;
             data.ReadStats();
+            data.ReadReferences();
             data.ReadVehicles();
             data.ReadWorldSettings();
             return data;
@@ -390,7 +405,8 @@ public sealed class SessionData
             int id = r.I32();
             string owner = r.Text();
             float x = r.F32(), y = r.F32(), z = r.F32();
-            r.Skip(16);
+            r.Skip(12);
+            for (int m = r.Count(10_000); m > 0; m--) { r.Text(); r.Decimal(); }
             int kind = r.I32();
             Objects.Add(new PlacedObject { Id = id, Owner = owner, X = x, Y = y, Z = z, Kind = kind, Record = r.Slice(s) });
         }
@@ -438,13 +454,14 @@ public sealed class SessionData
         conveyors = r.Slice(s);
 
         r.Section = "rotations";
-        s = r.Pos;
         n = r.Count(10_000_000);
-        if (IsModern) r.Skip(SectionEnd(15) - r.Pos); // records of 28 bytes since 1.1
-        else r.Skip(n * 24);
-        r.I32();
-        r.I32();
-        rotations = r.Slice(s);
+        s = r.Pos;
+        r.Skip(checked(n * PoseSize));
+        poses = r.Slice(s);
+        EndSection(r, 15);
+        s = r.Pos;
+        r.Skip(8); // region grid and layout version
+        regionLayout = r.Slice(s);
 
         r.Section = "tool levels";
         n = r.Count(64);
@@ -582,8 +599,8 @@ public sealed class SessionData
         }
     }
 
-    // Positions in the block written last: end of the inventories, piles, buildings and canisters.
-    readonly int[] blockMarks = new int[4];
+    // Positions in the block written last: end of the inventories, piles, buildings, canisters, conveyors and poses.
+    readonly int[] blockMarks = new int[6];
 
     byte[] SerializeBlock()
     {
@@ -626,7 +643,10 @@ public sealed class SessionData
 
             blockMarks[3] = (int)ms.Position;
             w.Write(conveyors);
-            w.Write(rotations);
+            blockMarks[4] = (int)ms.Position;
+            WritePoses(w, deletedObjects.Select(o => o.Id).ToHashSet());
+            blockMarks[5] = (int)ms.Position;
+            w.Write(regionLayout);
 
             w.Write(ToolLevels.Count);
             foreach (var set in ToolLevels)
@@ -645,11 +665,171 @@ public sealed class SessionData
         return ms.ToArray();
     }
 
+    /// <summary>The game refuses a save with the pose of an object that does not exist. What stood on a removed object stays where it is.</summary>
+    void WritePoses(BinaryWriter w, HashSet<int> gone)
+    {
+        var kept = new List<byte[]>();
+        for (int p = 0; p < poses.Length; p += PoseSize)
+        {
+            byte[] pose = poses.AsSpan(p, PoseSize).ToArray();
+            if (gone.Contains(BinaryPrimitives.ReadInt32LittleEndian(pose))) continue;
+            if (gone.Contains(BinaryPrimitives.ReadInt32LittleEndian(pose.AsSpan(PoseSupport))))
+                BinaryPrimitives.WriteInt32LittleEndian(pose.AsSpan(PoseSupport), 0);
+            kept.Add(pose);
+        }
+        w.Write(kept.Count);
+        foreach (byte[] pose in kept) w.Write(pose);
+    }
+
+    // Lists behind the block that name objects by id. The game refuses the save if one of them names an object that is gone:
+    //   anchors     int32 n × (int32 id, int32 kind, string owner, 4 × float, bool, 4 × float, int32 supporting object)
+    //   robots off  int32 n × int32 object id        (no more entries than there are robots)
+    //   players     int32 n × (string id, bool, 7 × float, byte, int64, bool, int32 m × int16)    ends section 16
+    readonly List<(int Offset, int Id)> anchorSupports = [];
+    readonly List<int> robotsOff = [];
+    int robotsOffset = -1;
+
+    /// <summary>False if the lists that refer to objects were not recognised; objects must not be removed then.</summary>
+    public bool CanRemoveObjects { get; private set; }
+
+    /// <summary>What refers to objects, for tests. Offset and length of anchors and robots inside section 16.</summary>
+    public (IReadOnlyList<int> RobotsOff, IReadOnlyList<int> Supports, int Offset, int Length) References =>
+        (robotsOff,
+         [.. anchorSupports.Select(a => a.Id), .. Enumerable.Range(0, poses.Length / PoseSize).Select(k => BinaryPrimitives.ReadInt32LittleEndian(poses.AsSpan(k * PoseSize + PoseSupport)))],
+         IsModern ? End - SectionStart(16) : End, referencesLength);
+    int referencesLength;
+
+    void ReadReferences()
+    {
+        var r = new Reader(Stream, End);
+        // Older worlds store these lists from format 20, 21 and 22 on.
+        int format = IsModern ? int.MaxValue : BinaryPrimitives.ReadInt32LittleEndian(Raw);
+        try
+        {
+            if (format >= 20)
+                for (int n = r.Count(10_000); n > 0; n--)
+                {
+                    r.I32(); r.I32(); r.Text();
+                    r.Skip(33);
+                    anchorSupports.Add((r.Pos, r.I32()));
+                }
+            if (format >= 21)
+            {
+                robotsOffset = r.Pos;
+                for (int n = r.Count(10_000); n > 0; n--) robotsOff.Add(r.I32());
+                referencesLength = r.Pos - End;
+            }
+            if (format >= 22)
+                for (int n = r.Count(10_000); n > 0; n--) { r.Text(); r.Skip(39); r.Skip(r.Count(100_000) * 2); }
+            EndSection(r, 16);
+            CanRemoveObjects = true;
+        }
+        catch (Exception e) when (e is FormatException or DecoderFallbackException)
+        {
+            anchorSupports.Clear(); robotsOff.Clear();
+            robotsOffset = -1;
+        }
+    }
+
+    /// <summary>Replacements behind the block (offset, length, new bytes) that let go of removed objects.</summary>
+    IEnumerable<(int Offset, int Length, byte[] Data)> ReleaseReferences(HashSet<int> gone)
+    {
+        foreach (var (offset, id) in anchorSupports)
+            if (gone.Contains(id)) yield return (offset, 4, new byte[4]);
+
+        if (robotsOffset >= 0 && robotsOff.Any(gone.Contains))
+        {
+            int[] kept = [.. robotsOff.Where(id => !gone.Contains(id))];
+            yield return (robotsOffset, 4 + robotsOff.Count * 4, [.. new[] { kept.Length }.Concat(kept).SelectMany(BitConverter.GetBytes)]);
+        }
+    }
+
+    // ---------------------------------------------------------------- tools and upgrades
+    //
+    // Tools, container levels and upgrades belong to the whole crew: when loading, the game merges the lists of all players
+    // (highest level wins) into "local". Only worlds before 1.1 keep owned tools per player.
+
+    static T? Own<T>(List<T> list, Func<T, string> owner) where T : class =>
+        list.FirstOrDefault(x => owner(x) == "local") ?? list.FirstOrDefault();
+
+    IEnumerable<Inventory> ToolInventories => IsModern ? Inventories : Own(Inventories, i => i.Owner) is { } own ? [own] : [];
+
+    public bool OwnsTool(string id) => ToolInventories.Any(i => i.Tools.Any(t => t.Id == id));
+
+    public void SetToolOwned(string id, bool owned)
+    {
+        if (owned == OwnsTool(id)) return;
+        if (!owned) { foreach (var i in ToolInventories) i.Tools.RemoveAll(t => t.Id == id); return; }
+        var own = Own(Inventories, i => i.Owner);
+        if (own is null) Inventories.Add(own = new Inventory { Owner = "local" });
+        own.Tools.Add(new OwnedTool { Id = id });
+    }
+
+    /// <summary>Container level of a tool; 0 = no container upgrade (the game then often has no entry at all).</summary>
+    public int ToolContainerLevel(string id) => ToolLevels.SelectMany(s => s.Levels).Where(l => l.Id == id).Select(l => l.Level).DefaultIfEmpty().Max();
+
+    public void SetToolContainerLevel(string id, int level)
+    {
+        foreach (var entry in ToolLevels.SelectMany(s => s.Levels).Where(l => l.Id == id && l.Level > level)) entry.Level = level;
+        if (ToolContainerLevel(id) >= level || Own(ToolLevels, s => s.Owner) is not { } own) return;
+        if (own.Levels.FirstOrDefault(l => l.Id == id) is { } mine) { mine.Level = level; return; }
+        own.Levels.Add(new ToolLevel { Id = id, Level = level });
+        own.Levels.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id)); // the order in which the game writes them
+    }
+
+    public int NodeLevel(string id) => Trees.SelectMany(t => t.Nodes).Where(n => n.Id == id).Select(n => n.Level).DefaultIfEmpty().Max();
+
+    public void SetNodeLevel(string id, int level)
+    {
+        foreach (var tree in Trees)
+            if (level == 0) tree.Nodes.RemoveAll(n => n.Id == id);
+            else foreach (var node in tree.Nodes.Where(n => n.Id == id && n.Level > level)) node.Level = level;
+        if (NodeLevel(id) >= level) return;
+        var own = Own(Trees, t => t.Owner);
+        if (own is null) Trees.Add(own = new UpgradeTree { Owner = "local" });
+        if (own.Nodes.FirstOrDefault(n => n.Id == id) is { } mine) mine.Level = level;
+        else own.Nodes.Add(new TreeNode { Id = id, Level = level });
+    }
+
+    /// <summary>
+    /// What the game itself checks when loading, as far as the editor can change it. It refuses the whole save if one of
+    /// these is wrong, so nothing is written with a problem that was not there before. Entries are for error messages only.
+    /// </summary>
+    public IReadOnlyList<string> Problems()
+    {
+        var found = new List<string>();
+        void Require(bool good, string what) { if (!good) found.Add(what); }
+        static bool Unique<T>(IEnumerable<T> items) { var seen = new HashSet<T>(); return items.All(seen.Add); }
+
+        Require(Wallet.All(w => w.Dollars >= 0 && w.PendingKilograms >= 0) && Unique(Wallet.Select(w => w.Owner)), "team ledger");
+        if (Stats.Count >= 2)
+            Require(Stats[0].Value >= Stats[^1].Value && Stats[0].Value - Stats[^1].Value + 1e-6 >= (double)Wallet.Sum(w => w.PendingKilograms), "station totals");
+        foreach (var bar in Hotbars)
+            Require(bar.Slots.Count is 5 or 6 && bar.Selected >= 0 && bar.Selected < bar.Slots.Count && Unique(bar.Slots.Where(s => s.Length > 0)), "loadout");
+        foreach (var inv in Inventories) Require(Unique(inv.Tools.Select(t => t.Id)), "tools");
+        foreach (var set in ToolLevels)
+            Require(Unique(set.Levels.Select(l => l.Id)) && set.Levels.All(l => l.Level is >= 0 and <= 64 && double.IsFinite(l.Progress) && l.Progress >= 0), "tool container");
+        foreach (var tree in Trees)
+            Require(Unique(tree.Nodes.Select(n => n.Id)) && tree.Nodes.All(n => n.Id.Length <= 64 && n.Level is >= 0 and <= 64), "upgrade tree");
+        Require(Unique(Canisters.Select(c => c.Key)) && Canisters.All(c => double.IsFinite(c.Amount) && c.Amount >= 0 && c.Capacity > 0), "vehicle storage");
+
+        var ids = Objects.Select(o => o.Id).ToHashSet();
+        Require(ids.Count == Objects.Count, "structure id");
+        for (int p = 0; p < poses.Length; p += PoseSize)
+        {
+            int support = BinaryPrimitives.ReadInt32LittleEndian(poses.AsSpan(p + PoseSupport));
+            Require(ids.Contains(BinaryPrimitives.ReadInt32LittleEndian(poses.AsSpan(p))), "structure pose");
+            Require(support == 0 || ids.Contains(support) || anchorSupports.Count > 0, "structure support");
+        }
+        Require(robotsOff.Count <= Objects.Count(o => GameData.IsRobot(o.Kind)), "robot settings");
+        return found;
+    }
+
     /// <summary>Research and difficulty have their own sections in 1.1 saves.</summary>
     void ReadWorldSettings()
     {
         if (manifest is null) return;
-        if (manifest.Has(ResearchSection)) Research = ResearchState.Read(manifest.Read(ResearchSection), Trees);
+        if (manifest.Has(ResearchSection)) Research = ResearchState.Read(manifest.Read(ResearchSection), this);
         // The settings section ends with: byte creative, byte difficulty.
         if (manifest.Has(SettingsSection) && manifest.Read(SettingsSection) is [.., 0, <= 2 and var level]) Difficulty = level;
     }
@@ -669,29 +849,32 @@ public sealed class SessionData
     public byte[] Build()
     {
         KeepPendingBacked();
+        foreach (var bar in Hotbars) bar.RemoveRepeats();
+        if (Objects.Any(o => o.Delete) && !CanRemoveObjects) throw new InvalidDataException(Loc.T("ErrObjectsUnread"));
         byte[] block = SerializeBlock();
 
         // Everything behind the block is kept, except for the vehicle levels (patched in place) and removed vehicles.
         byte[] tail = Stream.AsSpan(End).ToArray();
         foreach (var v in Vehicles)
             v.Levels.CopyTo(tail, v.LevelsOffset - End);
-        var removed = Vehicles.Where(v => v.Delete).OrderBy(v => v.RecordOffset).ToList();
+        var changes = ReleaseReferences(DeletedObjectIds.ToHashSet()).ToList();
+        var removed = Vehicles.Where(v => v.Delete).ToList();
         if (removed.Count > 0)
         {
+            changes.Add((vehicleListOffset, 4, BitConverter.GetBytes(Vehicles.Count - removed.Count)));
+            changes.AddRange(removed.Select(v => (v.RecordOffset, v.RecordLength, Array.Empty<byte>())));
+        }
+        if (changes.Count > 0)
+        {
             using var t = new MemoryStream();
-            int from = 0;
-            void CopyTo(int to) { t.Write(tail, from, to - from); from = to; }
-            CopyTo(vehicleListOffset - End);
-            Span<byte> count = stackalloc byte[4];
-            BinaryPrimitives.WriteInt32LittleEndian(count, Vehicles.Count - removed.Count);
-            t.Write(count);
-            from += 4;
-            foreach (var v in removed)
+            int from = End;
+            foreach (var (offset, size, data) in changes.OrderBy(c => c.Offset))
             {
-                CopyTo(v.RecordOffset - End);
-                from += v.RecordLength;
+                t.Write(tail, from - End, offset - from);
+                t.Write(data);
+                from = offset + size;
             }
-            CopyTo(tail.Length);
+            t.Write(tail, from - End, Stream.Length - from);
             tail = t.ToArray();
         }
 
@@ -710,12 +893,13 @@ public sealed class SessionData
     {
         var target = Manifest.Parse(Raw, loadPart);
 
-        // Lengths after the edit. Sections 11, 14, 15 and 17 never change; the others are measured from the written block.
+        // Lengths after the edit. Sections 11, 14 and 17 never change; the others are measured from the written block.
         var lengths = new int[LastSection - FirstSection + 1];
         for (int id = FirstSection; id <= LastSection; id++) lengths[id - FirstSection] = SectionEnd(id) - SectionStart(id);
         lengths[10 - FirstSection] = blockMarks[0] + Start;
         lengths[12 - FirstSection] = blockMarks[2] - blockMarks[1];
         lengths[13 - FirstSection] = blockMarks[3] - blockMarks[2];
+        lengths[15 - FirstSection] = blockMarks[5] - blockMarks[4];
         lengths[18 - FirstSection] -= Vehicles.Where(v => v.Delete).Sum(v => v.RecordLength);
         lengths[16 - FirstSection] = edited.Length - lengths.Where((_, i) => i != 16 - FirstSection).Sum();
 

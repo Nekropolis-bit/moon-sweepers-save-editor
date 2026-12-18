@@ -319,41 +319,131 @@
                                         <TextBlock Text="{l:T ResearchTotal}" Classes="eyebrow" />
                                         <TextBlock x:Name="ResearchSummary" Classes="figure" Foreground="{StaticResource Neon}" />
                                         <TextBlock Classes="hint" Margin="0,3,0,0" Text="{l:T ResearchHint}" />
+                                        <CheckBox x:Name="ResearchUpgrades" IsChecked="True" Click="ResearchUpgrades_Click" Content="{l:T ResearchUpgrades}" ToolTip.Tip="{l:T ResearchUpgradesTip}" Margin="0,10,0,0" HorizontalAlignment="Left" />
                                     </StackPanel>
                                 </DockPanel>
                             </l:HudCard>
-                            <ItemsControl x:Name="ResearchItems">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel>
-                                            <l:SectionHead Title="{Binding Title}" Icon="{Binding Icon}" Accent="{Binding Accent}" Count="{Binding Count}">
-                                                <Button Classes="small" Content="{l:T ResearchStage}" Click="ResearchStage_Click" />
-                                            </l:SectionHead>
-                                            <ItemsControl ItemsSource="{Binding Rows}">
-                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="310" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
+                            <Grid x:Name="ResearchBody" Margin="0,18,0,0" SizeChanged="ResearchBody_SizeChanged">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+                                <ListBox x:Name="ResearchStages" Classes="chips" SelectionChanged="ResearchStages_SelectionChanged" Grid.ColumnSpan="2" Margin="0,0,0,6">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <l:Glyph Icon="{Binding Icon}" Accent="{Binding Accent}" Width="15" Height="15" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Count}" Classes="hint" FontSize="11.5" VerticalAlignment="Center" Margin="9,0,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <l:HudCard x:Name="ResearchTreeCard" Grid.Row="1" Accent="#4FD8FF" Padding="20,16,20,20" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,16">
+                                            <Button DockPanel.Dock="Right" Classes="small" l:Ui.Icon="check" Content="{l:T ResearchStage}" Click="ResearchStage_Click" VerticalAlignment="Top" />
+                                            <TextBlock Text="{l:T ResearchLegend}" Classes="hint" VerticalAlignment="Center" Margin="0,0,16,0" />
+                                        </DockPanel>
+                                        <Grid>
+                                            <l:TreeLines x:Name="ResearchLines" />
+                                            <ListBox x:Name="ResearchTree" Classes="tree" SelectionChanged="ResearchTree_SelectionChanged">
+                                                <ListBox.ItemsPanel><ItemsPanelTemplate><l:TreePanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                                                <ListBox.ItemTemplate>
                                                     <DataTemplate>
-                                                        <l:HudCard Accent="{Binding Accent}" Strong="{Binding Done}" Padding="14,12">
-                                                            <DockPanel>
-                                                                <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="42" Height="42" Margin="0,0,13,0" VerticalAlignment="Top" />
-                                                                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Done}" Click="Research_Click" VerticalAlignment="Top" Margin="10,2,0,0" />
-                                                                <StackPanel>
-                                                                    <TextBlock Text="{Binding Name}" Classes="cardtitle" ToolTip.Tip="{Binding Name}" />
-                                                                    <TextBlock Text="{Binding Info}" Classes="hint" Margin="0,2,0,0" />
-                                                                    <DockPanel Margin="0,7,0,0" IsVisible="{Binding Waiting}">
-                                                                        <l:Glyph DockPanel.Dock="Left" Icon="lock" Width="12" Height="12" Stroke="{StaticResource Warn}" Margin="0,2,7,0" VerticalAlignment="Top" />
-                                                                        <TextBlock Text="{Binding NeedsText}" FontSize="11.5" Foreground="{StaticResource Warn}" TextWrapping="Wrap" />
-                                                                    </DockPanel>
+                                                        <Grid ToolTip.Tip="{Binding StateText}">
+                                                            <Border CornerRadius="7" Background="#10162A" BorderThickness="1" BorderBrush="{Binding Accent, Converter={StaticResource Hex}, ConverterParameter=70}" />
+                                                            <Border CornerRadius="7" Background="{Binding Accent, Converter={StaticResource Hex}, ConverterParameter=13}" />
+                                                            <DockPanel Margin="10,0,7,0">
+                                                                <l:Glyph DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="20" Height="20" Margin="0,0,9,0" />
+                                                                <Button DockPanel.Dock="Right" Classes="step" Click="ResearchToggle_Click" VerticalAlignment="Center" Margin="5,0,0,0" ToolTip.Tip="{Binding ToggleText}">
+                                                                    <l:Glyph Icon="{Binding StateIcon}" Accent="{Binding StateAccent}" Width="14" Height="14" />
+                                                                </Button>
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding NodeName}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="35" />
+                                                                    <TextBlock Text="{Binding Outside}" FontSize="10.5" Foreground="{StaticResource Faint}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" IsVisible="{Binding HasOutside}" />
                                                                 </StackPanel>
                                                             </DockPanel>
-                                                        </l:HudCard>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Grid>
+                                    </StackPanel>
+                                </l:HudCard>
+
+                                <l:HudCard x:Name="ResearchDetails" Grid.Row="1" Grid.Column="1" Accent="{Binding StageAccent}" Strong="True" Padding="20,18" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding StageAccent}" Width="52" Height="52" Margin="0,0,14,0" VerticalAlignment="Top" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Material}" Classes="hint" />
+                                                <TextBlock Text="{Binding Name}" Classes="cardtitle" FontSize="18" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Margin="0,14,0,0">
+                                            <l:Glyph DockPanel.Dock="Left" Icon="{Binding StateIcon}" Accent="{Binding StateAccent}" Width="15" Height="15" Margin="0,1,9,0" VerticalAlignment="Top" />
+                                            <TextBlock Text="{Binding StateText}" TextWrapping="Wrap" Foreground="{Binding StateAccent, Converter={StaticResource Hex}}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding LabText}" Classes="hint" Margin="24,4,0,0" IsVisible="{Binding InLab}" />
+                                        <Button Classes="accent" Content="{Binding ToggleText}" Click="ResearchToggle_Click" HorizontalAlignment="Stretch" Margin="0,14,0,0" />
+                                        <TextBlock Text="{Binding Info}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,16,0,0" />
+
+                                        <StackPanel Margin="0,12,0,0" IsVisible="{Binding ShowUpgrades}">
+                                            <TextBlock Text="{Binding UpgradeText}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource Gold}" />
+                                            <Button Classes="small" l:Ui.Icon="upgrades" Content="{l:T UpgradesBuy}" Click="ResearchBuy_Click" HorizontalAlignment="Left" Margin="0,8,0,0" IsVisible="{Binding UpgradesMissing}" />
+                                        </StackPanel>
+
+                                        <StackPanel Margin="0,18,0,0" IsVisible="{Binding HasUnlocks}">
+                                            <TextBlock Text="{l:T ResearchUnlocks}" Classes="eyebrow" Margin="0,0,0,6" />
+                                            <ItemsControl ItemsSource="{Binding Unlocks}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,4">
+                                                            <l:Glyph DockPanel.Dock="Left" Icon="{Binding Icon}" Stroke="{StaticResource Neon}" Width="16" Height="16" Margin="0,0,10,0" />
+                                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </DockPanel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+
+                                        <StackPanel Margin="0,18,0,0" IsVisible="{Binding HasNeeds}">
+                                            <TextBlock Text="{l:T ResearchNeedsList}" Classes="eyebrow" Margin="0,0,0,4" />
+                                            <ItemsControl ItemsSource="{Binding Needs}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Classes="ghost" Click="ResearchJump_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,6">
+                                                            <DockPanel>
+                                                                <l:Glyph DockPanel.Dock="Left" Icon="{Binding StateIcon}" Accent="{Binding StateAccent}" Width="14" Height="14" Margin="0,0,10,0" />
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Material}" FontSize="11" Foreground="{Binding StageAccent, Converter={StaticResource Hex}}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+
+                                        <StackPanel Margin="0,18,0,0" IsVisible="{Binding HasLeadsTo}">
+                                            <TextBlock Text="{l:T ResearchLeadsTo}" Classes="eyebrow" Margin="0,0,0,4" />
+                                            <ItemsControl ItemsSource="{Binding LeadsTo}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Classes="ghost" Click="ResearchJump_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,6">
+                                                            <DockPanel>
+                                                                <l:Glyph DockPanel.Dock="Left" Icon="{Binding StateIcon}" Accent="{Binding StateAccent}" Width="14" Height="14" Margin="0,0,10,0" />
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Material}" FontSize="11" Foreground="{Binding StageAccent, Converter={StaticResource Hex}}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </l:HudCard>
+                            </Grid>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -439,9 +529,9 @@
                                     <DockPanel Margin="0,0,0,14">
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                             <TextBlock Text="{l:T EquippedTool}" Classes="hint" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                            <ComboBox x:Name="EquippedBox" Width="170" SelectionChanged="AnyCombo_SelectionChanged" Margin="0,0,18,0"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                            <ComboBox x:Name="EquippedBox" Width="170" SelectionChanged="EquippedBox_SelectionChanged" Margin="0,0,18,0"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                                             <TextBlock Text="{l:T ActiveSlot}" Classes="hint" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                            <ComboBox x:Name="SelectedSlotBox" Width="110" SelectionChanged="AnyCombo_SelectionChanged" />
+                                            <ComboBox x:Name="SelectedSlotBox" Width="110" SelectionChanged="SelectedSlotBox_SelectionChanged" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal"><l:Glyph Icon="grid" Width="18" Height="18" Stroke="{StaticResource Accent}" Margin="0,0,10,0" /><TextBlock Text="{l:T Loadout}" Classes="cardtitle" VerticalAlignment="Center" /></StackPanel>
                                     </DockPanel>
@@ -451,7 +541,10 @@
                                             <DataTemplate>
                                                 <Border Background="{StaticResource Field}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,8">
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Number}" FontFamily="{StaticResource DisplayFont}" FontSize="17" Foreground="{StaticResource Accent}" Margin="2,0,0,5" />
+                                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,5">
+                                                            <TextBlock Text="{Binding Number}" FontFamily="{StaticResource DisplayFont}" FontSize="17" Foreground="{Binding Accent, Converter={StaticResource Hex}}" />
+                                                            <Border Background="Transparent" Margin="9,0,0,0" ToolTip.Tip="{Binding LockedText}" IsVisible="{Binding Locked}"><l:Glyph Icon="lock" Width="13" Height="13" Stroke="{StaticResource Warn}" /></Border>
+                                                        </StackPanel>
                                                         <ComboBox ItemsSource="{Binding $parent[Window].ToolChoices}" SelectedItem="{Binding Tool, Converter={StaticResource ChoiceConverter}}">
                                                             <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
                                                         </ComboBox>

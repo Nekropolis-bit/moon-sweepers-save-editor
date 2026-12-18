@@ -46,11 +46,14 @@ public sealed record VehicleUpgradeInfo(string Id, string En, string De, int Max
     public string Name => Loc.Instance.Language == UiLanguage.German ? De : En;
 }
 
+/// <summary>Something a research project unlocks, with its icon.</summary>
+public sealed record UnlockItem(string Icon, string Name);
+
 /// <summary>Ids taken from the game's string literals (global-metadata.dat).</summary>
 public static class GameData
 {
     public const int MaxToolLevel = 3;
-    public const int MinToolLevel = 1;
+    public const int MinToolLevel = 0; // no container upgrade
 
     public static readonly IReadOnlyList<ToolInfo> Tools =
     [
@@ -223,6 +226,84 @@ public static class GameData
             "R.O.N.I cleans one hex at a time.", "R.O.N.I reinigt ein Hexfeld nach dem anderen.", "express"),
     ];
 
+    // What each project unlocks, as the game lists it: tool, node (upgrade:levels), structure, vehicle, vupgrade (vehicle
+    // upgrades of a level), container (tool container level), kit (building parts), style (deck finishes).
+    static readonly IReadOnlyDictionary<string, string> ResearchUnlocks = new Dictionary<string, string>
+    {
+        ["brushes"] = "tool:hand_brush",
+        ["brooms"] = "tool:angled_edge_brush tool:household_broom node:gear.belt:3 node:clean.depth:1-2 node:clean.reach:1-2",
+        ["packaging"] = "structure:10 node:logi.tether:1-2 node:logi.throw:1-2 node:suit.pack:1",
+        ["decks"] = "kit:F2 kit:W1",
+        ["suit1"] = "node:suit.jump:1-2 node:gear.jetpack:1 node:gear.boots:1 node:suit.lamp:2-3 node:gear.nightvision:1",
+        ["junctions"] = "structure:11 structure:12 node:logi.belts:1",
+        ["robots1"] = "structure:91 tool:robot_controller",
+        ["garage"] = "structure:98 vehicle:0 vupgrade:*:*:1",
+        ["market1"] = "node:eco.discount:1-2 node:eco.bounty:1-2",
+        ["widebrooms"] = "tool:wide_broom node:gear.belt:4",
+        ["extrawide"] = "tool:extra_wide_broom node:suit.pack:2",
+        ["energy"] = "structure:93 structure:214 structure:215",
+        ["chamber"] = "structure:96",
+        ["rideon"] = "vehicle:1",
+        ["robots2"] = "structure:92 node:logi.belts:2",
+        ["solartwin"] = "structure:94",
+        ["containers2"] = "container:*:2 node:clean.compactor:1-2",
+        ["collector2"] = "structure:213",
+        ["press"] = "structure:97",
+        ["buildkit"] = "kit:F3 kit:W2 structure:85 structure:86 structure:113",
+        ["catwalks1"] = "kit:C1",
+        ["transport"] = "vehicle:3 vehicle:4",
+        ["junctions3"] = "structure:199 structure:200 node:logi.belts:3",
+        ["telescopic"] = "tool:telescopic_brush node:gear.belt:5 node:clean.surge:1",
+        ["levels"] = "kit:B kit:F4 kit:C2",
+        ["sorter"] = "structure:201 node:logi.belts:4",
+        ["lunar"] = "vehicle:20 vupgrade:*:*:2",
+        ["solartracker"] = "structure:95",
+        ["crusher"] = "structure:194",
+        ["storage"] = "structure:202",
+        ["prohandling"] = "container:*:3 node:clean.compactor:3 node:clean.autopack:1 node:logi.express:1",
+        ["handvac"] = "tool:handheld_vacuum",
+        ["handvac2"] = "tool:handheld_vacuum_mk2",
+        ["exchange"] = "node:eco.exchange:1",
+        ["furnace"] = "structure:195",
+        ["suit2"] = "node:gear.jetpack:2 node:suit.lamp:4 node:suit.pack:3",
+        ["forming"] = "structure:196",
+        ["mega"] = "vehicle:21",
+        ["tuning3"] = "vupgrade:*:*:3",
+        ["joonas"] = "structure:99 structure:100 node:logi.belts:5",
+        ["finishes"] = "style:1-4",
+        ["exo"] = "node:suit.exo:1 node:gear.jetpack:3",
+        ["express"] = "node:logi.belts:6",
+        ["hyper"] = "node:logi.belts:7",
+        ["crawler"] = "vehicle:9",
+        ["leviathan"] = "vehicle:22",
+        ["satellite"] = "structure:197",
+    };
+
+    /// <summary>The unlocked things that have a name of their own; building parts are in the project's description.</summary>
+    public static IReadOnlyList<UnlockItem> UnlocksOf(string project)
+    {
+        var items = new List<UnlockItem>();
+        foreach (string token in ResearchUnlocks.GetValueOrDefault(project, "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] p = token.Split(':');
+            switch (p[0])
+            {
+                case "tool": items.Add(new(GameArt.ToolIcon(p[1]), ToolName(p[1]))); break;
+                case "node": items.Add(new(GameArt.NodeIcon(p[1]), NodeName(p[1]) + (NodeMax(p[1]) > 1 ? " " + p[2].Replace('-', '–') : ""))); break;
+                case "structure" when FindObjectKind(int.Parse(p[1])) is { } kind: items.Add(new(GameArt.ObjectIcon(kind.Id), kind.Name)); break;
+                case "vehicle" when FindVehicleKind(int.Parse(p[1])) is { } vehicle: items.Add(new(GameArt.VehicleIcon(vehicle.Id), vehicle.Name)); break;
+                case "vupgrade": items.Add(new("upgrades", Loc.T("UnlockVehicles", p[3]))); break;
+                case "container": items.Add(new("silo", Loc.T("UnlockContainers", p[2]))); break;
+            }
+        }
+        return items;
+    }
+
+    /// <summary>The upgrades a project unlocks, each with the highest level it unlocks.</summary>
+    public static IEnumerable<(string Id, int Level)> NodeLevelsOf(string project) =>
+        ResearchUnlocks.GetValueOrDefault(project, "").Split(' ').Where(t => t.StartsWith("node:", StringComparison.Ordinal))
+            .Select(t => t.Split(':')).Select(p => (p[1], int.Parse(p[2].Split('-')[^1])));
+
     public static VehicleKind? FindVehicleKind(int id) => VehicleKinds.FirstOrDefault(k => k.Id == id);
 
     // Structure kinds as stored in the save (last int32 of each placed object). Values are the game's own
@@ -264,6 +345,9 @@ public static class GameData
         new(217, "Drawable flag", "Bemalbare Flagge", false),
         new(218, "Infinite supply box", "Unerschöpfliche Vorratskiste", false),
     ];
+
+    /// <summary>Robots with a home that can be switched off: robot vacuums, J.O.O.N.A.S. and R.O.N.I.</summary>
+    public static bool IsRobot(int kind) => kind is 91 or 92 or 99 or 197;
 
     public static ObjectKind? FindObjectKind(int id) => ObjectKinds.FirstOrDefault(k => k.Id == id);
 

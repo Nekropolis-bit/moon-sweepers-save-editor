@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.1.0
+
+Checked with Moon Sweepers 1.1.1 (Steam build 27515146).
+
+### Changed
+- The **Research** page is now a tree like in the game's lab: one tab per material, lines from each project to what builds on it, and a panel with what a project unlocks, needs and leads to. Click a needed project to jump to it.
+
+### Fixed
+- **Belts stayed at their old Mark after finishing the belt research.** Research only lets you buy an upgrade; the belts also need "Belt Motors". Finishing research now sets all upgrades it unlocks (belts, jetpack, helmet lamp, tool belt, ...). This can be switched off. If the research was already finished, the project's panel says what is missing and sets it with one click.
+- The same tool could be put into two hotbar slots. The game refuses such a save; a tool now moves to the new slot.
+- Removing objects left references behind (rotation, things standing on them, "robot switched off"), which the game can refuse. They are removed as well.
+- Projects finished in the editor are taken off the lab's automatic research queue.
+- Tool containers have the levels 0 to 3; a tool without a container upgrade was shown as level 1.
+- A tool in a hotbar slot that is still locked could not be used in the game. The Tool Belt is raised to match.
+- The equipped tool is always the one in the active slot, as in the game.
+- Worlds with several players: tools, container levels and upgrades can be lowered or removed again.
+
+### Added
+- Before writing, the editor checks the new save against rules the game uses when loading. If it would be refused, nothing is written.
+- Linux build: same changes; passes the automated UI test but is not tested on a real Linux system yet.
+
 ## 3.0.0
 
 Support for Moon Sweepers 1.1 (17 December 2026), backups that can always be restored, and a completely new design.

@@ -30,6 +30,33 @@ foreach (string path in Directory.EnumerateFiles(root, "session.moon*", SearchOp
                 if (Parse(probe.Build(), probe).Vehicles.Count != data.Vehicles.Count) throw new Exception($"vehicles lost with only upgrade {on} set");
             }
         if (data.NewParts.Count > 0) throw new Exception("unedited save has new files");
+        void NoProblems(SessionData d, string when)
+        {
+            if (d.Problems() is { Count: > 0 } p) throw new Exception($"the game would refuse the save {when}: {string.Join(", ", p.Distinct())}");
+        }
+        NoProblems(data, "as it is");
+        if (!data.CanRemoveObjects) throw new Exception("references to objects not recognised");
+        ToolsAndUpgrades(Parse);
+        ObjectReferences(raw, parts);
+
+        void ToolsAndUpgrades(Func<byte[], SessionData?, SessionData> parse)
+        {
+            var d = parse(raw, null);
+            // The same tool twice in the hotbar, and container level 0 (no upgrade).
+            foreach (var bar in d.Hotbars) { bar.Slots[0] = bar.Slots[^1] = "toothbrush"; bar.Selected = bar.Slots.Count - 1; }
+            d.SetToolOwned("nailbrush", false);
+            d.SetToolOwned("wide_broom", true);
+            d.SetToolContainerLevel("wide_broom", 2);
+            d.SetToolContainerLevel("toothbrush", 0);
+            d.SetNodeLevel("gear.belt", 5);
+            d.SetNodeLevel("clean.width", 0);
+            var e = parse(d.Build(), d);
+            NoProblems(e, "after changing tools");
+            if (e.Hotbars.Any(b => b.Slots[^1] != "toothbrush" || b.Slots.Count(s => s == "toothbrush") != 1)) throw new Exception("tool twice in the hotbar");
+            if (e.OwnsTool("nailbrush") || !e.OwnsTool("wide_broom")) throw new Exception("owned tools wrong");
+            if (e.ToolContainerLevel("wide_broom") != (d.ToolLevels.Count > 0 ? 2 : 0) || e.ToolContainerLevel("toothbrush") != 0) throw new Exception("container levels wrong");
+            if (e.NodeLevel("gear.belt") != 5 || e.NodeLevel("clean.width") != 0) throw new Exception("upgrade levels wrong");
+        }
         if (!data.Build().AsSpan().SequenceEqual(raw)) throw new Exception("round-trip differs");
 
         // Edit everything the UI can touch, then re-encode and parse again.
@@ -62,6 +89,7 @@ foreach (string path in Directory.EnumerateFiles(root, "session.moon*", SearchOp
         }
 
         byte[] edited = data.Build();
+        NoProblems(Parse(edited, data), "after editing everything");
         var again = Parse(MoonContainer.Decode(MoonContainer.Encode(edited)), data);
         if (data.IsModern && !GameData.Research.All(p => again.Research!.IsDone(p.Id))) throw new Exception("research not kept");
         if (again.Difficulty != data.Difficulty) throw new Exception("difficulty not kept");
@@ -93,6 +121,7 @@ foreach (string path in Directory.EnumerateFiles(root, "session.moon*", SearchOp
                 var after = Parse(MoonContainer.Decode(MoonContainer.Encode(del.Build())), del);
                 var keptIds = del.Objects.Where(o => !o.Delete).Select(o => o.Id).ToList();
                 if (!after.Objects.Select(o => o.Id).SequenceEqual(keptIds)) throw new Exception("objects not removed correctly");
+                NoProblems(after, "after removing objects");
                 var expectCans = del.Canisters.Where(c => !gone.Any(o => o.OwnsCanister(c.Key)) && c.Key != goneVehicle?.HopperKey).Select(c => c.Key).ToList();
                 if (!after.Canisters.Select(c => c.Key).SequenceEqual(expectCans)) throw new Exception("canisters not removed correctly");
                 if (after.Canisters.Any(c => gone.Any(o => o.OwnsCanister(c.Key)))) throw new Exception("object canister left");
@@ -104,6 +133,7 @@ foreach (string path in Directory.EnumerateFiles(root, "session.moon*", SearchOp
                 // Tail: same as before minus the removed vehicle record, with the count lowered.
                 byte[] t0 = del.Stream.AsSpan(del.End).ToArray(), t1 = after.Stream.AsSpan(after.End).ToArray();
                 int removedBytes = goneVehicle?.RecordLength ?? 0;
+                if (del.References.RobotsOff.Any(id => gone.Any(o => o.Id == id))) continue; // checked by ObjectReferences
                 if (t1.Length != t0.Length - removedBytes) throw new Exception("tail length wrong");
                 if (goneVehicle is not null)
                 {
@@ -132,6 +162,46 @@ foreach (string path in Directory.EnumerateFiles(root, "session.moon*", SearchOp
 }
 Console.WriteLine($"{files} files, {failures} failures");
 return failures == 0 ? 0 : 1;
+
+// Puts everything into a 1.1 save that can refer to an object (its pose, something standing on it, an anchor resting on it,
+// "robot switched off", its research settings), then removes those objects: the game refuses a save with such leftovers.
+static void ObjectReferences(byte[] raw, Func<string, byte[]?> parts)
+{
+    if (!Manifest.IsManifest(raw)) return;
+    var before = SessionData.Parse(raw, parts);
+    var gone = before.Objects.Where(o => GameData.FindObjectKind(o.Kind)?.CanDelete == true).ToList();
+    if (gone.Count == 0) return;
+    var stays = before.Objects.First(o => !gone.Contains(o));
+
+    var made = Manifest.Parse(raw, parts);
+    byte[] Join(Action<BinaryWriter> write) { using var ms = new MemoryStream(); using (var w = new BinaryWriter(ms)) write(w); return ms.ToArray(); }
+    void Pose(BinaryWriter w, int id, int support) { w.Write(id); w.Write(0f); w.Write(0f); w.Write(0f); w.Write(1f); w.Write(support); }
+    made.Replace(15, Join(w => { w.Write(gone.Count + 1); foreach (var o in gone) Pose(w, o.Id, 0); Pose(w, stays.Id, gone[0].Id); }));
+    var robots = before.Objects.Where(o => GameData.IsRobot(o.Kind)).ToList();
+    byte[] s16 = made.Read(16);
+    int at = before.References.Offset;
+    byte[] players = s16[(at + before.References.Length)..];
+    made.Replace(16, Join(w =>
+    {
+        w.Write(s16, 0, at);
+        w.Write(1); w.Write(2_000_000); w.Write(1); w.Write("local"); for (int k = 0; k < 4; k++) w.Write(1f); w.Write(true); for (int k = 0; k < 4; k++) w.Write(.5f); w.Write(gone[0].Id);
+        w.Write(robots.Count); foreach (var r in robots) w.Write(r.Id);
+        w.Write(players);
+    }));
+    byte[] crafted = made.Build();
+    Func<string, byte[]?> withMade = n => made.NewParts.GetValueOrDefault(n) ?? parts(n);
+    var d = SessionData.Parse(crafted, withMade);
+    if (!d.Build().AsSpan().SequenceEqual(crafted)) throw new Exception("crafted references do not round-trip");
+    if (d.Problems().Count > 0) throw new Exception("crafted save has problems: " + string.Join(", ", d.Problems()));
+    foreach (var o in d.Objects) o.Delete = gone.Any(g => g.Id == o.Id);
+    if (d.Vehicles.Count > 0) d.Vehicles[0].Delete = true;
+    var e = SessionData.Parse(d.Build(), n => d.NewParts.GetValueOrDefault(n) ?? withMade(n));
+    if (e.Problems().Count > 0) throw new Exception("removed objects are still referred to: " + string.Join(", ", e.Problems()));
+    if (e.Objects.Count != d.Objects.Count - gone.Count || e.Vehicles.Count != Math.Max(0, d.Vehicles.Count - 1)) throw new Exception("wrong objects or vehicles removed");
+    if (e.References.RobotsOff.Count != robots.Count(r => !gone.Any(g => g.Id == r.Id))) throw new Exception("switched-off robots not cleaned up");
+    if (e.References.Supports.Any(id => gone.Any(g => g.Id == id))) throw new Exception("something still stands on a removed object");
+    if (!e.Research!.Queue.SequenceEqual(d.Research!.Queue)) throw new Exception("research queue changed by removing objects");
+}
 
 // Diagnostics: for every object kind, which canisters, robot poses and other references (its id as int32
 // behind the block) exist. Used to decide which kinds can be removed safely.
@@ -180,7 +250,8 @@ static int EditAndKeep(string root)
     {
         var d = slot.Data!.Reread();
         d.Team!.Dollars = 5_000_000m;
-        foreach (var p in GameData.Research) d.Research?.SetDone(p.Id, true);
+        d.Research?.SetDone(GameData.Research.ToDictionary(p => p.Id, _ => true));
+        d.SetNodeLevel("logi.belts", 7);
         foreach (var o in d.Objects) o.Delete = GameData.FindObjectKind(o.Kind)?.CanDelete == true;
         if (d.Vehicles.Count > 0) d.Vehicles[0].Delete = true;
         Console.WriteLine($"{slot.Key}: removed {d.DeletedObjectIds.Count} objects, backup {Path.GetFileName(store.Save(slot, d))}");

@@ -38,7 +38,9 @@ public partial class MainWindow : Window
     readonly ObservableCollection<HotbarSlotRow> hotbarRows = [];
     readonly ObservableCollection<VehicleRow> vehicleRows = [];
     readonly ObservableCollection<ObjectRow> objectRows = [];
-    readonly ObservableCollection<ResearchRow> researchRows = [];
+    ResearchBoard? research;
+    IReadOnlyList<ResearchRow> ResearchRows => research?.Rows ?? [];
+    ResearchRow? shownProject;
     // The same rows in titled groups, as the pages show them.
     List<SectionVm> toolSections = [], nodeSections = [], researchSections = [];
     readonly OverviewVm overview = new();
@@ -82,6 +84,7 @@ public partial class MainWindow : Window
             MarkDirty();
             UpdateCanisterSummary();
             UpdateObjectSummary();
+            HotbarChanged();
             QueueOverview();
         };
         Opened += (_, _) =>
@@ -153,9 +156,9 @@ public partial class MainWindow : Window
             }
 
             // Rebuilding the item containers re-creates their bindings with the new culture and texts.
-            foreach (var rows in new IEnumerable<Row>[] { walletRows, statRows, toolRows, nodeRows, canisterRows, hotbarRows, vehicleRows, vehicleRows.SelectMany(v => v.Upgrades), objectRows, researchRows, toolSections, nodeSections, researchSections })
+            foreach (var rows in new IEnumerable<Row>[] { walletRows, statRows, toolRows, nodeRows, canisterRows, hotbarRows, vehicleRows, vehicleRows.SelectMany(v => v.Upgrades), objectRows, ResearchRows, toolSections, nodeSections, researchSections })
                 foreach (var row in rows) row.RaiseAll();
-            foreach (var items in new ItemsControl[] { WalletItems, StatItems, ToolItems, NodeItems, ResearchItems, HotbarItems, VehicleItems, CanisterItems, ObjectItems, SlotList })
+            foreach (var items in new ItemsControl[] { WalletItems, StatItems, ToolItems, NodeItems, ResearchStages, HotbarItems, VehicleItems, CanisterItems, ObjectItems, SlotList })
             {
                 var selected = (items as SelectingItemsControl)?.SelectedItem;
                 IEnumerable? source = items.ItemsSource;
@@ -262,7 +265,7 @@ public partial class MainWindow : Window
         {
             current = slot;
             walletRows.Clear(); statRows.Clear(); toolRows.Clear(); nodeRows.Clear();
-            canisterRows.Clear(); hotbarRows.Clear(); vehicleRows.Clear(); objectRows.Clear(); researchRows.Clear(); ToolChoices.Clear();
+            canisterRows.Clear(); hotbarRows.Clear(); vehicleRows.Clear(); objectRows.Clear(); research = null; ToolChoices.Clear();
             toolSections = nodeSections = researchSections = [];
             ShowSections();
             CanisterItems.ItemsSource = null;
@@ -288,8 +291,8 @@ public partial class MainWindow : Window
             }
 
             FillMoney(data);
-            FillTools(data);
             FillTree(data);
+            FillTools(data);
             FillResearch(data);
             FillVehicles(data);
             FillObjects(data);
@@ -327,23 +330,18 @@ public partial class MainWindow : Window
 
     void FillTools(SessionData data)
     {
-        var inv = Pick(data.Inventories, i => i.Owner);
         var levels = Pick(data.ToolLevels, l => l.Owner);
         var bar = Pick(data.Hotbars, h => h.Owner);
 
         var known = GameData.Tools.Where(t => data.IsModern || !t.IsNew).ToList();
-        var extraIds = (inv?.Tools.Select(t => t.Id) ?? [])
-            .Concat(levels?.Levels.Select(l => l.Id) ?? [])
-            .Where(id => known.All(k => k.Id != id)).Distinct();
-        foreach (string id in extraIds)
-            known.Add(new ToolInfo(id, id, id, levels?.Levels.Any(l => l.Id == id) == true, false));
+        var withLevel = data.ToolLevels.SelectMany(s => s.Levels).Select(l => l.Id).ToHashSet();
+        foreach (string id in data.Inventories.SelectMany(i => i.Tools).Select(t => t.Id).Concat(withLevel).Distinct().ToList())
+            if (known.All(k => k.Id != id)) known.Add(new ToolInfo(id, id, id, withLevel.Contains(id), false));
 
         foreach (var t in known)
         {
-            var entry = levels?.Levels.FirstOrDefault(l => l.Id == t.Id);
-            bool inInventory = inv?.Tools.Any(x => x.Id == t.Id) == true;
             var row = new ToolRow { Id = t.Id, Upgradable = t.Upgradable, AlwaysOwned = t.AlwaysOwned };
-            row.InitState(t.AlwaysOwned || inInventory, entry?.Level ?? 1);
+            row.InitState(t.AlwaysOwned || data.OwnsTool(t.Id), data.ToolContainerLevel(t.Id));
             toolRows.Add(row);
         }
         toolSections = SectionVm.Group(toolRows, GameArt.ToolSections, r => GameArt.ToolSection(r.Id), r => (r.Owned ? 1 : 0, 1));
@@ -357,7 +355,7 @@ public partial class MainWindow : Window
 
         if (bar is not null)
         {
-            for (int i = 0; i < bar.Slots.Count; i++) hotbarRows.Add(new HotbarSlotRow(i, bar.Slots[i]));
+            for (int i = 0; i < bar.Slots.Count; i++) hotbarRows.Add(new HotbarSlotRow(i, bar.Slots[i], hotbarRows, nodeRows.FirstOrDefault(n => n.Id == "gear.belt")));
             SelectedSlotBox.ItemsSource = SlotLabels(bar.Slots.Count);
             SelectedSlotBox.SelectedIndex = Math.Clamp(bar.Selected, 0, Math.Max(0, bar.Slots.Count - 1));
         }
@@ -371,15 +369,14 @@ public partial class MainWindow : Window
 
     void FillTree(SessionData data)
     {
-        var tree = Pick(data.Trees, t => t.Owner);
         var known = GameData.Nodes.Where(n => data.IsModern || !n.IsNew).ToList();
-        foreach (var n in (tree?.Nodes ?? []).Where(n => !ResearchState.IsResearchNode(n.Id))) // research has its own tab
+        foreach (var n in data.Trees.SelectMany(t => t.Nodes).Where(n => !ResearchState.IsResearchNode(n.Id))) // research has its own tab
             if (known.All(k => k.Id != n.Id)) known.Add(new NodeInfo(n.Id, "CatMod", n.Id, n.Id, GameData.NodeMax(n.Id)));
 
         foreach (var n in known)
         {
             var row = new NodeRow { Id = n.Id, CategoryKey = n.Category };
-            row.InitLevel(tree?.Nodes.FirstOrDefault(x => x.Id == n.Id)?.Level ?? 0);
+            row.InitLevel(data.NodeLevel(n.Id));
             nodeRows.Add(row);
         }
         nodeSections = SectionVm.Group(nodeRows, GameArt.NodeSections, r => r.IsMod ? "CatMod" : r.CategoryKey, r => r.IsMod ? (0, 0) : (Math.Min(r.Level, r.Max), r.Max));
@@ -387,14 +384,14 @@ public partial class MainWindow : Window
 
     void FillResearch(SessionData data)
     {
-        bool usable = data.Research is { Enabled: true };
-        if (usable)
-            foreach (var p in GameData.Research) researchRows.Add(new ResearchRow(p, data.Research!.IsDone(p.Id)));
-        foreach (var r in researchRows) r.All = researchRows;
-        researchSections = SectionVm.Group(researchRows, GameArt.ResearchSections, r => r.MaterialKey, r => (r.Done ? 1 : 0, 1));
-        ResearchNone.Text = usable ? "" : Text.Of(data.IsModern ? "ResearchOpen" : "ResearchOld");
+        research = data.Research is { Enabled: true } state ? new ResearchBoard(state, nodeRows) { RaiseUpgrades = ResearchUpgrades.IsChecked == true } : null;
+        shownProject = null;
+        researchSections = SectionVm.Group(ResearchRows, GameArt.ResearchSections, r => r.MaterialKey, r => (r.Done ? 1 : 0, 1));
+        bool usable = research is not null;
+        ResearchNone.Text = usable ? "" : Text.Of(data.ResearchUnread ? "ResearchUnread" : data.IsModern ? "ResearchOpen" : "ResearchOld");
         ResearchNoneCard.IsVisible = !usable;
         ResearchButtons.IsVisible = usable;
+        ResearchBody.IsVisible = usable;
         QuickResearch.IsEnabled = usable;
         FillDifficulty(usable ? data.Difficulty : null);
     }
@@ -413,7 +410,10 @@ public partial class MainWindow : Window
     {
         ToolItems.ItemsSource = toolSections;
         NodeItems.ItemsSource = nodeSections;
-        ResearchItems.ItemsSource = researchSections;
+        ResearchStages.ItemsSource = researchSections;
+        // Start where there is still something to do.
+        ResearchStages.SelectedItem = researchSections.FirstOrDefault(s => s.Fraction < 1) ?? researchSections.FirstOrDefault();
+        ShowStage();
     }
 
     bool overviewQueued;
@@ -443,9 +443,9 @@ public partial class MainWindow : Window
         o.Regions = data is { RegionTotal: > 0 } ? Text.Of("OvRegions", current!.RegionsText, data.RegionTotal.ToString("N0", Culture)) : "";
 
         static double Share(int done, int of) => of == 0 ? 0 : (double)done / of;
-        int researched = researchRows.Count(r => r.Done);
-        o.Research = Share(researched, researchRows.Count);
-        o.ResearchText = researchRows.Count == 0 ? "–" : $"{researched} / {researchRows.Count}";
+        int projects = ResearchRows.Count, researched = ResearchRows.Count(r => r.Done);
+        o.Research = Share(researched, projects);
+        o.ResearchText = projects == 0 ? "–" : $"{researched} / {projects}";
         var nodes = nodeRows.Where(n => !n.IsMod).ToList();
         int level = nodes.Sum(n => Math.Min(n.Level, n.Max)), levels = nodes.Sum(n => n.Max);
         o.Upgrades = Share(level, levels);
@@ -463,7 +463,7 @@ public partial class MainWindow : Window
         o.RaiseAll();
 
         ResearchRing.Fraction = o.Research;
-        ResearchSummary.Text = researchRows.Count == 0 ? "" : Text.Of("ResearchSummary", researched, researchRows.Count);
+        ResearchSummary.Text = projects == 0 ? "" : Text.Of("ResearchSummary", researched, projects);
         TreeRing.Fraction = o.Upgrades;
         TreeSummary.Text = o.UpgradesText;
         foreach (var s in toolSections.Concat(nodeSections).Concat(researchSections)) s.RaiseAll();
@@ -480,7 +480,7 @@ public partial class MainWindow : Window
     void FillObjects(SessionData data)
     {
         // Removable kinds first, then by kind; within a kind in save order.
-        foreach (var row in data.Objects.Select(o => new ObjectRow(o)).OrderBy(r => !r.CanDelete).ThenBy(r => r.Kind))
+        foreach (var row in data.Objects.Select(o => new ObjectRow(o, data.CanRemoveObjects)).OrderBy(r => !r.CanDelete).ThenBy(r => r.Kind))
             objectRows.Add(row);
         var kinds = new List<ObjectKindChoice> { new(null, objectRows.Count) };
         kinds.AddRange(objectRows.GroupBy(r => r.Kind).OrderByDescending(g => g.Count()).Select(g => new ObjectKindChoice(g.Key, g.Count())));
@@ -634,6 +634,48 @@ public partial class MainWindow : Window
 
     void AnyCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
 
+    // In the game the tool in hand is always the one in the active slot.
+    bool syncingHand;
+
+    void SelectedSlotBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        MarkDirty();
+        HandFromSlot();
+    }
+
+    void HandFromSlot()
+    {
+        if (loading || syncingHand || Row.Frozen || hotbarRows.ElementAtOrDefault(SelectedSlotBox.SelectedIndex)?.Tool is not { Length: > 0 } tool) return;
+        syncingHand = true;
+        EquippedBox.SelectedItem = new Choice(tool);
+        syncingHand = false;
+    }
+
+    /// <summary>After a change in the hotbar: the active slot follows a tool in hand that was moved to another slot.</summary>
+    void HotbarChanged()
+    {
+        if (loading || syncingHand || Row.Frozen) return;
+        if (hotbarRows.ElementAtOrDefault(SelectedSlotBox.SelectedIndex)?.Tool is "" && (EquippedBox.SelectedItem as Choice)?.Id is { Length: > 0 } held
+            && hotbarRows.ToList().FindIndex(r => r.Tool == held) is >= 0 and var slot)
+        {
+            syncingHand = true;
+            SelectedSlotBox.SelectedIndex = slot;
+            syncingHand = false;
+        }
+        HandFromSlot();
+    }
+
+    void EquippedBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        MarkDirty();
+        if (loading || syncingHand || Row.Frozen || (EquippedBox.SelectedItem as Choice)?.Id is not { Length: > 0 } tool) return;
+        syncingHand = true;
+        int slot = hotbarRows.ToList().FindIndex(r => r.Tool == tool);
+        if (slot >= 0) SelectedSlotBox.SelectedIndex = slot;
+        else if (hotbarRows.ElementAtOrDefault(SelectedSlotBox.SelectedIndex) is { } active) active.Tool = tool;
+        syncingHand = false;
+    }
+
     // ---------------------------------------------------------------- tree
 
     void NodeStep_Click(object? sender, RoutedEventArgs e)
@@ -660,48 +702,65 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- research
 
-    bool researchBusy;
+    void ResearchStages_SelectionChanged(object? sender, SelectionChangedEventArgs e) => ShowStage();
 
-    /// <summary>Keeps the projects consistent: what a finished one needs is finished too.</summary>
-    void Research_Click(object? sender, RoutedEventArgs e)
+    /// <summary>Draws the tree of the chosen stage.</summary>
+    void ShowStage()
     {
-        if (researchBusy || sender is not CheckBox { DataContext: ResearchRow row }) return;
-        researchBusy = true;
-        try
-        {
-            if (row.Done) Finish(row); else Reset(row);
-        }
-        finally { researchBusy = false; }
-
-        void Finish(ResearchRow r)
-        {
-            r.Done = true;
-            foreach (var need in researchRows.Where(x => !x.Done && r.Needs.Contains(x.Id)).ToList()) Finish(need);
-        }
-        void Reset(ResearchRow r)
-        {
-            r.Done = false;
-            foreach (var later in researchRows.Where(x => x.Done && x.Needs.Contains(r.Id)).ToList()) Reset(later);
-        }
+        var rows = (ResearchStages.SelectedItem as SectionVm)?.Rows.Cast<ResearchRow>().ToList() ?? [];
+        ResearchLines.Rows = rows;
+        ResearchTree.ItemsSource = rows;
+        ResearchTree.SelectedItem = shownProject is not null && rows.Contains(shownProject) ? shownProject : rows.FirstOrDefault(r => r.Open) ?? rows.FirstOrDefault();
     }
 
-    void ResearchAll_Click(object? sender, RoutedEventArgs e)
+    void ResearchTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        bool done = (string)((Button)sender!).Tag! == "all";
-        foreach (var r in researchRows) r.Done = done;
+        if (ResearchTree.SelectedItem is not ResearchRow row) return;
+        shownProject = row;
+        ResearchDetails.DataContext = row;
+        ResearchLines.Selected = row;
     }
+
+    /// <summary>Shows a project that may be in another stage.</summary>
+    void ResearchJump_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ResearchRow row }) return;
+        shownProject = row;
+        ResearchStages.SelectedItem = researchSections.First(s => s.Rows.Contains(row));
+        ResearchTree.SelectedItem = row;
+    }
+
+    void ResearchToggle_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ResearchRow row }) research?.Set(row, !row.Done);
+    }
+
+    void ResearchBuy_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ResearchRow row }) ResearchBoard.BuyUpgrades(row);
+    }
+
+    void ResearchUpgrades_Click(object? sender, RoutedEventArgs e)
+    {
+        if (research is not null) research.RaiseUpgrades = ResearchUpgrades.IsChecked == true;
+    }
+
+    void ResearchAll_Click(object? sender, RoutedEventArgs e) =>
+        research?.SetAll(ResearchRows, (string)((Button)sender!).Tag! == "all");
 
     /// <summary>Finishes one stage together with everything it builds on.</summary>
-    void ResearchStage_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: SectionVm section }) return;
-        foreach (var r in section.Rows.Cast<ResearchRow>()) Finish(r);
+    void ResearchStage_Click(object? sender, RoutedEventArgs e) => research?.SetAll(ResearchLines.Rows, true);
 
-        void Finish(ResearchRow r)
-        {
-            r.Done = true;
-            foreach (var need in researchRows.Where(x => !x.Done && r.Needs.Contains(x.Id)).ToList()) Finish(need);
-        }
+    // The details move below the tree when the window is too narrow for both.
+    void ResearchBody_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        bool below = e.NewSize.Width < 900;
+        Grid.SetRow(ResearchDetails, below ? 2 : 1);
+        Grid.SetColumn(ResearchDetails, below ? 0 : 1);
+        Grid.SetColumnSpan(ResearchTreeCard, below ? 2 : 1);
+        Grid.SetColumnSpan(ResearchDetails, below ? 2 : 1);
+        ResearchDetails.Margin = below ? new Thickness(0, 14, 0, 0) : new Thickness(14, 0, 0, 0);
+        ResearchDetails.Width = below ? double.NaN : 310;
     }
 
     // ---------------------------------------------------------------- quick actions
@@ -862,44 +921,19 @@ public partial class MainWindow : Window
         foreach (var row in statRows)
             d.Stats.First(s => s.Offset == row.Offset).Value = row.Value;
 
-        // Owned tools
-        bool Owned(string id) => toolRows.FirstOrDefault(r => r.Id == id)?.Owned == true;
-        var inv = Pick(d.Inventories, i => i.Owner);
-        if (inv is null && toolRows.Any(r => r.CanToggle && r.Owned))
-        {
-            inv = new Inventory { Owner = "local" };
-            d.Inventories.Add(inv);
-        }
-        if (inv is not null)
-            foreach (var row in toolRows.Where(r => r.CanToggle))
-            {
-                bool has = inv.Tools.Any(t => t.Id == row.Id);
-                if (row.Owned && !has) inv.Tools.Add(new OwnedTool { Id = row.Id });
-                else if (!row.Owned && has) inv.Tools.RemoveAll(t => t.Id == row.Id);
-            }
+        // Tools and their containers
+        foreach (var row in toolRows.Where(r => r.CanToggle)) d.SetToolOwned(row.Id, row.Owned);
+        foreach (var row in toolRows.Where(r => r.Upgradable && r.LevelChanged)) d.SetToolContainerLevel(row.Id, row.Level);
 
-        // Tool levels + equipped tool
+        // Hotbar and tool in hand
+        bool Owned(string id) => toolRows.FirstOrDefault(r => r.Id == id)?.Owned == true;
         var levels = Pick(d.ToolLevels, l => l.Owner);
         if (levels is not null)
         {
-            bool added = false;
-            foreach (var row in toolRows.Where(r => r.Upgradable))
-            {
-                var entry = levels.Levels.FirstOrDefault(l => l.Id == row.Id);
-                if (entry is not null) { if (row.LevelChanged) entry.Level = row.Level; }
-                else if (row.Owned) { levels.Levels.Add(new ToolLevel { Id = row.Id, Level = row.Level }); added = true; }
-            }
-            // The game writes this list sorted by tool id; untouched lists (e.g. with mod tools) keep their order.
-            if (added) levels.Levels.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
-
             string equipped = (EquippedBox.SelectedItem as Choice)?.Id ?? levels.Equipped;
-            if (!Owned(equipped)) equipped = toolRows.FirstOrDefault(r => r.Owned)?.Id ?? levels.Equipped;
-            levels.Equipped = equipped;
+            levels.Equipped = Owned(equipped) ? equipped : toolRows.FirstOrDefault(r => r.Owned)?.Id ?? levels.Equipped;
         }
-
-        // Hotbar
-        var bar = Pick(d.Hotbars, h => h.Owner);
-        if (bar is not null)
+        if (Pick(d.Hotbars, h => h.Owner) is { } bar)
         {
             for (int i = 0; i < bar.Slots.Count && i < hotbarRows.Count; i++)
             {
@@ -907,29 +941,12 @@ public partial class MainWindow : Window
                 bar.Slots[i] = tool.Length > 0 && !Owned(tool) ? "" : tool;
             }
             if (SelectedSlotBox.SelectedIndex >= 0) bar.Selected = SelectedSlotBox.SelectedIndex;
+            if (levels is not null && bar.Slots.ElementAtOrDefault(bar.Selected) is { Length: > 0 } inHand) levels.Equipped = inHand;
         }
 
-        // Upgrade tree
-        var tree = Pick(d.Trees, t => t.Owner);
-        if (tree is null && nodeRows.Any(r => r.Level > 0))
-        {
-            tree = new UpgradeTree { Owner = "local" };
-            d.Trees.Add(tree);
-        }
-        if (tree is not null)
-            foreach (var row in nodeRows.Where(r => r.LevelChanged))
-            {
-                var node = tree.Nodes.FirstOrDefault(n => n.Id == row.Id);
-                if (node is not null)
-                {
-                    if (row.Level == 0) tree.Nodes.Remove(node);
-                    else node.Level = row.Level;
-                }
-                else if (row.Level > 0) tree.Nodes.Add(new TreeNode { Id = row.Id, Level = row.Level });
-            }
-
-        // Research and difficulty
-        foreach (var row in researchRows.Where(r => r.Changed)) d.Research?.SetDone(row.Id, row.Done);
+        // Upgrades, research and difficulty
+        foreach (var row in nodeRows.Where(r => r.LevelChanged)) d.SetNodeLevel(row.Id, row.Level);
+        if (research is not null) d.Research?.SetDone(research.Changes);
         if (d.Difficulty is not null && DifficultyBox.SelectedItem is DifficultyChoice difficulty) d.Difficulty = difficulty.Level;
 
         // Vehicle upgrades and removal (rows were created in file order)

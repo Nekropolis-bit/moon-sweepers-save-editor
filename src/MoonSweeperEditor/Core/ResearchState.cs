@@ -10,47 +10,55 @@ namespace MoonSweeperEditor.Core;
 ///
 ///   int32 length, (byte version, byte format, string active project, double seconds left, byte n × string queue,
 ///                  byte n × (byte material, double kg), uint16 n × string grants)
+///                 queue: projects the lab starts by itself, stored as "auto1:&lt;project&gt;"
 ///   int32 length, (uint16 n × (int32 object id, byte size, bytes))   settings of placed pieces
 ///   int32 length, ...                                                stored goods, kept as they are
 /// </summary>
 public sealed class ResearchState
 {
-    const string Host = "local", NodePrefix = "research.";
+    const string NodePrefix = "research.", QueuePrefix = "auto1:";
 
-    readonly List<UpgradeTree> trees;
+    readonly SessionData session;
     byte version, format;
     string active = "";
     double secondsLeft;
     readonly List<string> queue = [];
     byte[] rest = [], pieces = [], tail = [];
 
-    ResearchState(List<UpgradeTree> trees) => this.trees = trees;
+    ResearchState(SessionData session) => this.session = session;
 
     /// <summary>False in worlds where everything is open from the start (creative).</summary>
     public bool Enabled => format == 1;
 
     public static bool IsResearchNode(string nodeId) => nodeId.StartsWith(NodePrefix, StringComparison.Ordinal);
 
-    UpgradeTree? HostTree => trees.FirstOrDefault(t => t.Owner == Host);
+    /// <summary>The project the lab is working on ("" = none) and the ones it starts next by itself.</summary>
+    public string Active => active;
+    public IEnumerable<string> Queue => queue.Select(Project);
 
-    public bool IsDone(string project) => HostTree?.Nodes.Any(n => n.Id == NodePrefix + project && n.Level > 0) == true;
+    static string Project(string queued) => queued.StartsWith(QueuePrefix, StringComparison.Ordinal) ? queued[QueuePrefix.Length..] : queued;
 
-    /// <summary>Marks a project as finished, the same way the game records it.</summary>
-    public void SetDone(string project, bool done)
+    public bool IsDone(string project) => session.NodeLevel(NodePrefix + project) > 0;
+
+    public void SetDone(string project, bool done) => SetDone(new Dictionary<string, bool> { [project] = done });
+
+    /// <summary>
+    /// Marks projects as finished or not, the same way the game records it. What the lab was doing is dropped if it is
+    /// finished now, or if a project it needs is not finished any more.
+    /// </summary>
+    public void SetDone(IReadOnlyDictionary<string, bool> projects)
     {
-        if (done == IsDone(project)) return;
-        string id = NodePrefix + project;
-        var tree = HostTree;
-        if (!done) { tree!.Nodes.RemoveAll(n => n.Id == id); return; }
-        if (tree is null) trees.Add(tree = new UpgradeTree { Owner = Host });
-        tree.Nodes.RemoveAll(n => n.Id == id);
-        tree.Nodes.Add(new TreeNode { Id = id, Level = 1 });
-        queue.RemoveAll(q => q == project);
-        if (active == project) { active = ""; secondsLeft = 0; }
+        if (projects.All(p => p.Value == IsDone(p.Key))) return;
+        foreach (var (project, done) in projects) session.SetNodeLevel(NodePrefix + project, done ? 1 : 0);
+
+        bool Startable(string project) => !IsDone(project)
+            && (GameData.Research.FirstOrDefault(r => r.Id == project)?.Needs.All(IsDone) ?? true);
+        queue.RemoveAll(q => IsDone(Project(q)));
+        if (active.Length > 0 && !Startable(active)) { active = ""; secondsLeft = 0; }
     }
 
     /// <summary>Null if the section does not have the expected layout; it is then left alone.</summary>
-    public static ResearchState? Read(byte[] section, List<UpgradeTree> trees)
+    public static ResearchState? Read(byte[] section, SessionData session)
     {
         try
         {
@@ -64,14 +72,14 @@ public sealed class ResearchState
             byte[] research = Block(), pieces = Block();
             byte[] tail = r.ReadBytes((int)(r.BaseStream.Length - r.BaseStream.Position));
 
-            var s = new ResearchState(trees) { pieces = pieces, tail = tail };
+            var s = new ResearchState(session) { pieces = pieces, tail = tail };
             using var b = new BinaryReader(new MemoryStream(research), new UTF8Encoding(false, true));
             s.version = b.ReadByte();
             s.format = b.ReadByte();
             s.active = b.ReadString();
             s.secondsLeft = b.ReadDouble();
             for (int n = b.ReadByte(); n > 0; n--) s.queue.Add(b.ReadString());
-            if (s.version != 2 || s.format > 1 || !double.IsFinite(s.secondsLeft)) return null;
+            if (s.version is not (1 or 2) || s.format > 1 || !double.IsFinite(s.secondsLeft)) return null;
             s.rest = b.ReadBytes((int)(b.BaseStream.Length - b.BaseStream.Position));
             return s.Write(new HashSet<int>()).AsSpan().SequenceEqual(section) ? s : null;
         }
