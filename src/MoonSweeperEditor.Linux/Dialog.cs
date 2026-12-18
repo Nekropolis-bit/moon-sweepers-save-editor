@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using Avalonia.Media;
+using MoonSweeperEditor.Core;
 
 namespace MoonSweeperEditor;
 
@@ -23,7 +24,7 @@ static class Dialog
             CanResize = false,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = (IBrush)owner.FindResource("Panel")!,
+            Background = (IBrush)owner.FindResource("Surface")!,
             Foreground = (IBrush)owner.FindResource("Text")!,
             FontSize = 13,
         };
@@ -40,16 +41,13 @@ static class Dialog
         }
         buttons.Children.Add(primary);
 
-        window.Content = new StackPanel
-        {
-            Margin = new Thickness(22, 20),
-            Spacing = 20,
-            Children =
-            {
-                new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
-                buttons,
-            },
-        };
+        var body = new StackPanel { MaxWidth = 470, MinWidth = 300 };
+        body.Children.Add(new TextBlock { Text = title, FontFamily = (FontFamily)owner.FindResource("DisplayFont")!, FontSize = 20, FontWeight = FontWeight.SemiBold });
+        body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 22), LineHeight = 19, Foreground = (IBrush)owner.FindResource("Muted")! });
+        body.Children.Add(buttons);
+        var hex = new HexIcon { Icon = question ? "warning" : "info", Width = 52, Height = 52, Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(hex, Dock.Left);
+        window.Content = new HudCard { Accent = GameArt.Violet, Strong = true, Padding = new Thickness(26, 24, 26, 22), Content = new DockPanel { Children = { hex, body } } };
         return window.ShowDialog<bool>(owner);
     }
 }

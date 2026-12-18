@@ -17,7 +17,7 @@ public partial class App : Application
     /// <summary>"--lang de|en" overrides the saved language for this run (screenshots).</summary>
     public static string? LanguageOverride { get; private set; }
 
-    /// <summary>"--mask-user" hides the user name and the account folder in displayed paths (screenshots).</summary>
+    /// <summary>"--mask-user" hides the user name, the account folder and the player name (screenshots).</summary>
     public static bool MaskUser { get; private set; }
 
     public static void ParseArgs(string[] args)
@@ -53,13 +53,14 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>Path for display; with --mask-user the user name is replaced.</summary>
+    /// <summary>Path for display: the home folder is always shown as ~; --mask-user also hides the account folder.</summary>
     public static string ShowPath(string? path)
     {
-        if (path is null || !MaskUser) return path ?? "";
-        string user = Environment.UserName;
-        path = path.Replace("/home/" + user + "/", "/home/<user>/", StringComparison.Ordinal)
-                   .Replace(@"\Users\" + user + @"\", @"\Users\<user>\", StringComparison.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(path)) return "";
+        if (Path.IsPathRooted(path)) path = Path.GetFullPath(path); // a bare folder name stays as it is
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (home.Length > 0 && path.StartsWith(home, StringComparison.OrdinalIgnoreCase)) path = "~" + path[home.Length..];
+        if (!MaskUser) return path;
         return Regex.Replace(path, "[0-9a-f]{64}", "<account>");
     }
 }

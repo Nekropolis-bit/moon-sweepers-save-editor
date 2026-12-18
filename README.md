@@ -11,28 +11,30 @@ Unofficial fan tool, not affiliated with DragDropGames.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!TIP]
-> **✔ Update 2.2.0: vehicles & world**
-> New **Vehicles** tab with the 7 upgrades of every vehicle you own, and a **World** tab to remove placed objects (J.O.O.N.A.S., robot vacuums, packagers) and vehicles. See [2.2.0](../../releases/tag/v2.2.0).
-> Checked against the game update of 2 December 2026 (Steam build 27085255): the save format did not change.
+> **✔ Update 3.0.0: Moon Sweepers 1.1, new design & complete backups**
+> Completely new look with an overview page. Opens and edits the new worlds of game version 1.1, new **Research** page, new tools and vehicles. Backups now include the terrain files, so they can always be restored. See [3.0.0](../../releases/tag/v3.0.0).
+> Made for the game update of 17 December 2026 (checked with a world saved by Steam build 27483193). Version 2.2.0 does not see 1.1 worlds.
 
 > [!NOTE]
-> **🐧 Linux players: does 2.2.0 work for you?**
+> **🐧 Linux players: does 3.0.0 work for you?**
 > I can't test Linux myself. Please fill in the short [Linux test report](../../issues/new?template=linux-test-report.yml), **also when everything works**. Then I can mark it as tested in the [Linux](#linux) section. Thanks!
 
-![Money tab](docs/money.png)
+![Overview page](docs/overview.png)
 
 ## Features
 
-| Tab | What you can change |
-|-----|---------------------|
-| **Money** | Team balance with quick buttons, other accounts, pending kilograms, lifetime "earned" statistics |
+| Page | What you can change |
+|------|---------------------|
+| **Overview** | Your world at a glance: cleaned share of the moon, research, upgrades, tools, vehicles, storage; quick actions for the most common edits |
+| **Money** | Team balance with quick buttons, other accounts, pending kilograms, delivered and launched dust |
 | **Tools** | Own any tool (unlock all), tool levels 1–3, equipped tool, the 6 hotbar slots and the active slot; tools added by mods are shown too |
-| **Upgrade tree** | All 22 nodes (cleaning, economy, gear, suit, logistics), one by one or all at once; nodes added by mods are shown too |
+| **Upgrades** | All 25 nodes of the upgrade tree (cleaning, economy, gear, suit, logistics), one by one or all at once, up to the game's maximum; nodes added by mods are shown too |
+| **Research** | All 47 research projects of version 1.1, one by one (with the projects they need) or all at once; the world's difficulty |
 | **Vehicles** | Upgrade levels of every owned vehicle (Tuned Motors, Big Hopper, Turbo Kit, Cruise Control, Suction Control, Quick Release, Floodlights), all to max, remove a vehicle |
-| **World** | Everything placed in the world with type and position; remove J.O.O.N.A.S., robot vacuums Mk I/II and packagers together with their storage |
-| **Storage & robots** | Contents of the silo, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
-| **Backups** | Automatic backup before every save, manual backup, restore any backup |
-| **Advanced** | Export the decompressed save as `.bin` (hex editing) and import it again |
+| **Objects** | Everything placed in the world with type and position; remove J.O.O.N.A.S., robot vacuums Mk I/II and packagers together with their storage |
+| **Storage** | Contents of the silo, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
+| **Backups** | Automatic, complete backup before every save (terrain files included), manual backup, restore any backup |
+| **Raw data** | Export the decompressed save as `.bin` (hex editing) and import it again |
 
 Also:
 
@@ -40,18 +42,22 @@ Also:
 - Size and SHA256 checksum are recalculated, so the game does not fall back to `session.moon.bak`
 - Only writes a save if the edited data parses again; anything the editor does not understand is copied byte for byte
 - Refuses to save while the game is running, or when the game wrote the save after the editor loaded it
-- English (default) and German, switchable with the flags in the sidebar
+- English (default) and German, switchable with EN / DE at the top right
 - Single exe, no installation, no .NET runtime needed
 
-| Tools | Upgrade tree | Storage & robots |
-|-------|--------------|------------------|
-| ![Tools tab](docs/tools.png) | ![Upgrade tree tab](docs/upgrade-tree.png) | ![Storage tab](docs/storage.png) |
+| Research | Upgrades | Tools |
+|----------|----------|-------|
+| ![Research page](docs/research.png) | ![Upgrades page](docs/upgrades.png) | ![Tools page](docs/tools.png) |
 
-German UI: [docs/upgrade-tree-de.png](docs/upgrade-tree-de.png)
+| Vehicles | Objects | Storage |
+|----------|---------|---------|
+| ![Vehicles page](docs/vehicles.png) | ![Objects page](docs/objects.png) | ![Storage page](docs/storage.png) |
+
+German UI: [docs/overview-de.png](docs/overview-de.png)
 
 ## Mods
 
-Saves from modded games can be edited. Version 2.1.0 was tested with these mods (Windows 11, Moon Sweepers Steam build 26682829 from 16 November 2026, BepInEx 6.0.0-be.791 with the [MoonSweepers BepInEx Patcher](https://www.nexusmods.com/moonsweepers/mods/9) 1.0.2):
+Saves from modded games can be edited. The tests below were made with editor 2.1.0 before game version 1.1 and have not been repeated since; a mod may first need an update for 1.1. Version 2.1.0 was tested with these mods (Windows 11, Moon Sweepers Steam build 26682829 from 16 November 2026, BepInEx 6.0.0-be.791 with the [MoonSweepers BepInEx Patcher](https://www.nexusmods.com/moonsweepers/mods/9) 1.0.2):
 
 | Mod | Test | Result |
 |-----|------|--------|
@@ -62,7 +68,7 @@ Saves from modded games can be edited. Version 2.1.0 was tested with these mods 
 How mods are handled:
 
 - Tools and upgrades that a mod adds get a yellow **MOD** tag. Their id is shown as the name, because the editor cannot know the mod's display name.
-- Their levels stay exactly as saved unless you change them yourself. "Unlock all", "All to max level" and the "All …" buttons of the upgrade tree only touch the game's own tools and nodes; the maximum level of a mod upgrade is set by the mod.
+- Their levels stay exactly as saved unless you change them yourself. "Unlock all", "All to max level" and the "All …" buttons on the Upgrades page only touch the game's own tools and nodes; the maximum level of a mod upgrade is set by the mod.
 - **Mars Sweepers** links its `mars-production.json` to the SHA256 of the save and refuses a save that does not match ("production file does not match this save"). The editor updates that link when it saves, and backs up and restores the file together with the save. Backups of Mars slots go to `EditorBackups\mars-slot-N`.
 - Other mods should work as long as they store their data like the game does. If a save cannot be opened, the error names the section where reading stopped; please [open an issue](../../issues) with that line and the list of your mods.
 
@@ -70,15 +76,17 @@ How mods are handled:
 
 1. Download `MoonSweeperEditor.exe` from the [latest release](../../releases/latest) (Windows 10/11 x64). If your antivirus deletes it, see [Antivirus deleted or blocked the exe](#antivirus-deleted-or-blocked-the-exe).
 2. Close the game.
-3. Start the editor, pick a slot, change what you want, click **Save changes**.
+3. Start the editor, pick your world at the top, change what you want, click **Save** (top right).
 
-Before every save the editor copies the slot to `%USERPROFILE%\AppData\LocalLow\DragDropGames\MoonSweepers\EditorBackups\`. The **Backups** tab restores any of them. Backups made by version 1.x are listed there too.
+Before every save the editor copies the slot to `%USERPROFILE%\AppData\LocalLow\DragDropGames\MoonSweepers\EditorBackups\`. The **Backups** page restores any of them.
+
+The game keeps most of the terrain in separate files and deletes those its current save no longer uses. Since 3.0.0 a backup contains them (once per slot, in the folder `chunks`; keep that folder together with the backups). Backups of older editor versions are listed as "without terrain files"; before restoring one, the editor checks how many files are gone and asks.
 
 Notes:
 
-- Tool levels go up to 3. The game defines the maximum level of each upgrade-tree node; the editor allows 0–10 and the game may cap higher values itself.
+- Tool levels go up to 3. Each upgrade node goes up to the game's own maximum; the game lowers anything above when loading.
 - Vehicles are bought in the game; the editor only changes their upgrade levels or removes them (no refund).
-- Other placed objects (solar panels, presses, pressure chambers, capsule catchers, garages) are listed in the World tab but locked, because they have more save data that is not fully known yet.
+- Other placed objects (solar panels, presses, pressure chambers, capsule catchers, garages) are listed on the Objects page but locked, because they have more save data that is not fully known yet.
 - `slot.json` is only the main-menu preview. The editor updates its `dollars`; play time there is overwritten by the game.
 
 ## Antivirus deleted or blocked the exe
@@ -126,11 +134,11 @@ A separate Linux build, made on request of a user. The automatic backups work th
 
 | Version | Linux status |
 |---------|--------------|
-| 2.2.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
-| 2.1.0 | ☐ not tested yet |
+| 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
+| 2.2.0, 2.1.0 | ☐ not tested yet |
 | 2.0.1 | ☑ works, reported by Linux players on Steam |
 
-**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 2.2.0, the box above gets ticked.
+**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.0.0, the box above gets ticked.
 
 1. Download `MoonSweeperEditor-linux-x64.tar.gz` from the [latest release](../../releases/latest).
 2. Close the game, then:
@@ -142,8 +150,8 @@ A separate Linux build, made on request of a user. The automatic backups work th
 - x86-64 desktop Linux (X11 or XWayland); the Steam Deck in desktop mode should work too. Uses the usual desktop libraries (fontconfig, ICU).
 - Moon Sweepers is a Windows game, so on Linux it runs through Steam Play (Proton) and saves into its Wine prefix. The editor searches every Steam library (normal, Flatpak and Snap Steam) for
   `steamapps/compatdata/5335510/pfx/drive_c/users/steamuser/AppData/LocalLow/DragDropGames/MoonSweepers`.
-  If it finds nothing, click **Choose save folder …** in the sidebar and select the `MoonSweepers` folder; the choice is remembered.
-- Same tabs and functions as the Windows build. The UI is made with Avalonia instead of WPF, so it looks slightly different, and the emoji icons are left out.
+  If it finds nothing, click the folder button with the plus at the top and select the `MoonSweepers` folder; the choice is remembered.
+- Same pages and functions as the Windows build. The UI is made with Avalonia instead of WPF, so it looks slightly different.
 - Settings are stored in `~/.config/MoonSweeperEditor/settings.json`.
 
 ## Save format
@@ -154,10 +162,27 @@ Saves live in `%USERPROFILE%\AppData\LocalLow\DragDropGames\MoonSweepers\MoonSes
 "1PCM" | uint32 rawSize | byte 0x40 | 64 hex chars = SHA256(raw) | gzip(raw)
 ```
 
-The decompressed data is written with .NET `BinaryWriter` (7-bit length-prefixed UTF-8 strings, decimals as lo/mid/hi/flags). After the terrain and region data comes the player block the editor works on:
+Since game version 1.1 the worlds are in `slot-normal-N` and `slot-creative-N`, and the decompressed data is a directory of sections:
 
 ```
-stats        bool 1, double earned, int32 n × (string player, double), double earned
+int32 49, string identity, int32 seed, string settings JSON, int32 regions,
+int32 n × (int32 id, int32 schema, byte flags, byte codec, int64 revision, int32 plain size, int32 stored size,
+           32 bytes SHA256(stored bytes), stored bytes unless external),
+32 bytes SHA256(everything before)
+
+flags  1 required, 2 external: stored in chunk_group_<sha256>.moon next to the session
+codec  0 plain, 1 gzip
+ids    10 statistics, wallet, inventories · 11 piles · 12 buildings · 13 hotbars, canisters · 14 conveyors · 15 rotations
+       16 tool levels, tree, players · 17 machines · 18 scores, radio, vehicles · 19 packs, creative, difficulty
+       21 research · 41 buildings taken over from 1.0.7 · 100–107 terrain
+```
+
+Sections 10–18 joined in this order have the layout described below, with small additions to conveyors and rotations. A finished research project is the tree node `research.<project>` of player `local` ([Core/Manifest.cs](src/MoonSweeperEditor/Core/Manifest.cs), [Core/ResearchState.cs](src/MoonSweeperEditor/Core/ResearchState.cs)).
+
+The decompressed data of older saves is written with .NET `BinaryWriter` (7-bit length-prefixed UTF-8 strings, decimals as lo/mid/hi/flags). After the terrain and region data comes the player block the editor works on:
+
+```
+stats        bool 1, double delivered kg, int32 n × (string player, double carried kg), double launched kg
 wallet       int32 n × (string owner, decimal dollars, decimal pendingKilograms)
 inventories  int32 n × (string owner, int32, int32 m × (string tool, int32))
 piles        int32 nextId, int32 n × (int32, string, 57 bytes)
@@ -176,7 +201,8 @@ Further behind the block (found by its exact layout) is the vehicle list:
 ```
 vehicles     int32 n × (int32 garage, byte kind, string owner, string ownerName, byte, string driver,
                         3 × float position, 4 × float rotation, double odometer, byte m, m × byte level)
-             kind 0 push sweeper, 1 ride-on sweeper, 4 crew transport, 20 lunar sweeper, 21 mega vacuum rover
+             kind 0 push sweeper, 1 ride-on sweeper, 3 dirt bike, 4 crew transport, 9 crater crawler, 20 lunar sweeper,
+                  21 mega vacuum rover, 22 Leviathan (no upgrades)
              levels in this order (max): motor 3, hopper 3, turbo 2, cruise 1, suction 3, unload 2, lights 2
 ```
 
@@ -202,7 +228,7 @@ cd tests/SelfTest
 dotnet run -c Release -- "%USERPROFILE%\AppData\LocalLow\DragDropGames\MoonSweepers"
 ```
 
-`dotnet run -c Release -- --e2e <folder>` exercises the write path (backup, write, stale-save check, restore). Only run it on a **copy** of the save folder.
+`dotnet run -c Release -- --e2e <folder>` exercises the write path (backup, write, stale-save check, restore), and `--restore <folder>` restores a backup after every file it needs was deleted, as the game does it. Only run them on a **copy** of the save folder.
 
 Linux build (single file, self-contained):
 
@@ -218,18 +244,19 @@ Command-line options of the editor, mainly for testing and screenshots:
 |--------|--------|
 | `--root <folder>` | Use another MoonSweepers data folder (e.g. a copy) |
 | `--lang en\|de` | Language for this run |
-| `--mask-user` | Hide the Windows user name and the account folder in displayed paths |
-| `--snapshot <folder>` | Render every tab to PNG and exit |
+| `--mask-user` | Hide the Windows user name, the account folder and the player name (for screenshots) |
+| `--snapshot <folder>` | Render every page to PNG and exit |
 
 ## Layout
 
 | Path | Purpose |
 |------|---------|
 | `src/MoonSweeperEditor/Core/MoonContainer.cs` | Read/write the 1PCM container |
-| `src/MoonSweeperEditor/Core/SessionData.cs` | Locate, parse and rebuild the player block |
+| `src/MoonSweeperEditor/Core/Manifest.cs` | Sections and external files of 1.1 saves |
+| `src/MoonSweeperEditor/Core/SessionData.cs`, `ResearchState.cs` | Locate, parse and rebuild the player block |
 | `src/MoonSweeperEditor/Core/SaveSlot.cs`, `SaveStore.cs` | Slots, `slot.json`, backups, safe writing |
-| `src/MoonSweeperEditor/Core/GameData.cs`, `Loc.cs` | Tool/node ids and names, English/German texts |
-| `src/MoonSweeperEditor/MainWindow.xaml` | UI; `Themes/` holds the dark theme and the flags |
+| `src/MoonSweeperEditor/Core/GameData.cs`, `GameArt.cs`, `Loc.cs` | Tool/node ids and names, icons and colours, English/German texts |
+| `src/MoonSweeperEditor/MainWindow.xaml` | UI; `Themes/Hud.xaml` holds the dark theme, `Ui/` the custom controls (cards, icons, level bars, moon gauge) and dialogs |
 | `src/MoonSweeperEditor.Linux` | Linux build (Avalonia UI, save folder search under Proton); uses the same `Core/` |
 | `tests/SelfTest` | Parser and write-path checks |
 | `tests/LinuxUiTest` | Headless test of the Linux UI on a save copy |

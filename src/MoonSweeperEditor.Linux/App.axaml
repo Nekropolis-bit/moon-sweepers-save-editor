@@ -1,103 +1,79 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:MoonSweeperEditor"
              x:Class="MoonSweeperEditor.App"
              RequestedThemeVariant="Dark">
 
     <Application.Resources>
-        <!-- Palette (same as the Windows build) -->
-        <SolidColorBrush x:Key="Bg" Color="#0E1016" />
-        <SolidColorBrush x:Key="Panel" Color="#161922" />
-        <SolidColorBrush x:Key="Panel2" Color="#1D2130" />
-        <SolidColorBrush x:Key="Line" Color="#2A3042" />
-        <SolidColorBrush x:Key="Text" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="Muted" Color="#9099AE" />
-        <SolidColorBrush x:Key="Accent" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="AccentHover" Color="#A07BFA" />
-        <SolidColorBrush x:Key="AccentSoft" Color="#2A2145" />
-        <SolidColorBrush x:Key="Hover" Color="#252A3A" />
-        <SolidColorBrush x:Key="Good" Color="#34D399" />
-        <SolidColorBrush x:Key="Warn" Color="#FBBF24" />
-        <SolidColorBrush x:Key="WarnSoft" Color="#3A2E12" />
-        <SolidColorBrush x:Key="Bad" Color="#F87171" />
+        <!-- Palette (same as Themes/Hud.xaml of the Windows build) -->
+        <SolidColorBrush x:Key="Bg" Color="#07080F" />
+        <SolidColorBrush x:Key="Surface" Color="#0B0D17" />
+        <SolidColorBrush x:Key="Panel2" Color="#161A2B" />
+        <SolidColorBrush x:Key="Hover" Color="#1F2540" />
+        <SolidColorBrush x:Key="Field" Color="#080A13" />
+        <SolidColorBrush x:Key="Line" Color="#262D47" />
+        <SolidColorBrush x:Key="LineHot" Color="#4B5A8F" />
+        <SolidColorBrush x:Key="LineSoft" Color="#191F33" />
+        <SolidColorBrush x:Key="Text" Color="#EEF0F8" />
+        <SolidColorBrush x:Key="Muted" Color="#A0A8C2" />
+        <SolidColorBrush x:Key="Faint" Color="#747D9A" />
+        <SolidColorBrush x:Key="Accent" Color="#A684FF" />
+        <SolidColorBrush x:Key="AccentSoft" Color="#2EA684FF" />
+        <SolidColorBrush x:Key="Neon" Color="#4FD8FF" />
+        <SolidColorBrush x:Key="Good" Color="#4CD685" />
+        <SolidColorBrush x:Key="Warn" Color="#FFC24D" />
+        <SolidColorBrush x:Key="WarnSoft" Color="#2EFFC24D" />
+        <SolidColorBrush x:Key="Bad" Color="#FF5A6E" />
         <SolidColorBrush x:Key="Gold" Color="#FFD36B" />
+        <LinearGradientBrush x:Key="AccentGrad" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#A47DFF" Offset="0" />
+            <GradientStop Color="#6A38EA" Offset="1" />
+        </LinearGradientBrush>
+
+        <FontFamily x:Key="DisplayFont">Bahnschrift, Rajdhani, fonts:Inter#Inter, sans-serif</FontFamily>
+        <FontFamily x:Key="MonoFont">Cascadia Mono, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, monospace</FontFamily>
+        <l:HexBrush x:Key="Hex" />
 
         <!-- Fluent theme colours -->
-        <Color x:Key="SystemAccentColor">#8B5CF6</Color>
-        <Color x:Key="SystemAccentColorLight1">#A07BFA</Color>
-        <Color x:Key="SystemAccentColorLight2">#B597FB</Color>
-        <Color x:Key="SystemAccentColorLight3">#CBB5FD</Color>
-        <Color x:Key="SystemAccentColorDark1">#7845E8</Color>
-        <Color x:Key="SystemAccentColorDark2">#6532D4</Color>
-        <Color x:Key="SystemAccentColorDark3">#5224B8</Color>
+        <Color x:Key="SystemAccentColor">#A684FF</Color>
+        <Color x:Key="SystemAccentColorLight1">#B598FF</Color>
+        <Color x:Key="SystemAccentColorLight2">#C4ADFF</Color>
+        <Color x:Key="SystemAccentColorLight3">#D3C2FF</Color>
+        <Color x:Key="SystemAccentColorDark1">#8A62F2</Color>
+        <Color x:Key="SystemAccentColorDark2">#7449DE</Color>
+        <Color x:Key="SystemAccentColorDark3">#5E35C2</Color>
 
-        <SolidColorBrush x:Key="TextControlBackground" Color="#1D2130" />
-        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#252A3A" />
-        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1D2130" />
-        <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#161922" />
-        <SolidColorBrush x:Key="TextControlBorderBrush" Color="#2A3042" />
-        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#2A3042" />
-        <SolidColorBrush x:Key="TextControlForeground" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#9099AE" />
-        <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#8B5CF6" />
+        <SolidColorBrush x:Key="TextControlBackground" Color="#080A13" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#080A13" />
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#080A13" />
+        <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#0B0D17" />
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="#262D47" />
+        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4B5A8F" />
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#A684FF" />
+        <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#262D47" />
+        <SolidColorBrush x:Key="TextControlForeground" Color="#EEF0F8" />
+        <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#EEF0F8" />
+        <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#EEF0F8" />
+        <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#747D9A" />
+        <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#A684FF" />
 
-        <SolidColorBrush x:Key="ComboBoxBackground" Color="#1D2130" />
-        <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#252A3A" />
-        <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#252A3A" />
-        <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#161922" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#2A3042" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#2A3042" />
-        <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1D2130" />
-        <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#2A3042" />
-        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#2A2145" />
-        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#3A2E60" />
-        <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#252A3A" />
+        <SolidColorBrush x:Key="ComboBoxBackground" Color="#080A13" />
+        <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#080A13" />
+        <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#080A13" />
+        <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#0B0D17" />
+        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#262D47" />
+        <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#4B5A8F" />
+        <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#A684FF" />
+        <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#262D47" />
+        <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#11152A" />
+        <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#34406A" />
+        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#2EA684FF" />
+        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#45A684FF" />
+        <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#1F2540" />
 
-        <SolidColorBrush x:Key="ButtonBackground" Color="#1D2130" />
-        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#252A3A" />
-        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2A2145" />
-        <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#161922" />
-        <SolidColorBrush x:Key="ButtonBorderBrush" Color="#2A3042" />
-        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#2A3042" />
-        <SolidColorBrush x:Key="ButtonForeground" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#5C6478" />
-
-        <SolidColorBrush x:Key="TabItemHeaderForegroundUnselected" Color="#9099AE" />
-        <SolidColorBrush x:Key="TabItemHeaderForegroundUnselectedPointerOver" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="TabItemHeaderForegroundSelected" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="TabItemHeaderForegroundSelectedPointerOver" Color="#E7E9F0" />
-        <SolidColorBrush x:Key="TabItemHeaderSelectedPipeFill" Color="#8B5CF6" />
-        <SolidColorBrush x:Key="TabItemHeaderForegroundDisabled" Color="#5C6478" />
-
-        <SolidColorBrush x:Key="ToolTipBackground" Color="#1D2130" />
-        <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#2A3042" />
-        <SolidColorBrush x:Key="ToolTipForeground" Color="#E7E9F0" />
-
-        <!-- Flags as vector images, 190 x 100 units -->
-        <DrawingImage x:Key="FlagUS">
-            <DrawingGroup>
-                <GeometryDrawing Brush="#FFFFFF" Geometry="M0,0H190V100H0Z"/>
-                <GeometryDrawing Brush="#B22234" Geometry="M0,0.000H190V7.692H0Z M0,15.385H190V23.077H0Z M0,30.769H190V38.462H0Z M0,46.154H190V53.846H0Z M0,61.538H190V69.231H0Z M0,76.923H190V84.615H0Z M0,92.308H190V100.000H0Z"/>
-                <GeometryDrawing Brush="#3C3B6E" Geometry="M0,0H76V53.846H0Z"/>
-                <GeometryDrawing Brush="#FFFFFF" Geometry="M3.93,5.38a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M16.60,5.38a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M29.27,5.38a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M41.93,5.38a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M54.60,5.38a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M67.27,5.38a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M10.27,10.77a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M22.93,10.77a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M35.60,10.77a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M48.27,10.77a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M60.93,10.77a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M3.93,16.16a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M16.60,16.16a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M29.27,16.16a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M41.93,16.16a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M54.60,16.16a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M67.27,16.16a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M10.27,21.54a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M22.93,21.54a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M35.60,21.54a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M48.27,21.54a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M60.93,21.54a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M3.93,26.93a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M16.60,26.93a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M29.27,26.93a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M41.93,26.93a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M54.60,26.93a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M67.27,26.93a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M10.27,32.31a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M22.93,32.31a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M35.60,32.31a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M48.27,32.31a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M60.93,32.31a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M3.93,37.70a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M16.60,37.70a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M29.27,37.70a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M41.93,37.70a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M54.60,37.70a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M67.27,37.70a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M10.27,43.08a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M22.93,43.08a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M35.60,43.08a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M48.27,43.08a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M60.93,43.08a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M3.93,48.47a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M16.60,48.47a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M29.27,48.47a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M41.93,48.47a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M54.60,48.47a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0M67.27,48.47a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0"/>
-            </DrawingGroup>
-        </DrawingImage>
-        <DrawingImage x:Key="FlagDE">
-            <DrawingGroup>
-                <GeometryDrawing Brush="#000000" Geometry="M0,0H190V33.334H0Z"/>
-                <GeometryDrawing Brush="#DD0000" Geometry="M0,33.333H190V66.667H0Z"/>
-                <GeometryDrawing Brush="#FFCE00" Geometry="M0,66.666H190V100H0Z"/>
-            </DrawingGroup>
-        </DrawingImage>
+        <SolidColorBrush x:Key="ToolTipBackground" Color="#141829" />
+        <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#34406A" />
+        <SolidColorBrush x:Key="ToolTipForeground" Color="#EEF0F8" />
     </Application.Resources>
 
     <Application.Styles>
@@ -107,158 +83,357 @@
             <Setter Property="FontFamily" Value="fonts:Inter#Inter, $Default" />
         </Style>
 
-        <!-- Cards and text -->
-        <Style Selector="Border.card">
-            <Setter Property="Background" Value="{StaticResource Panel}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="18" />
-        </Style>
-        <Style Selector="TextBlock.h1">
-            <Setter Property="FontSize" Value="22" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style Selector="TextBlock.h2">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,0,0,10" />
-        </Style>
+        <!-- ============ text ============ -->
         <Style Selector="TextBlock.hint">
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="12" />
         </Style>
-        <Style Selector="TextBlock.col">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-            <Setter Property="FontSize" Value="11" />
+        <Style Selector="TextBlock.eyebrow">
+            <Setter Property="Foreground" Value="{StaticResource Faint}" />
+            <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <Style Selector="TextBlock.cardtitle">
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TextBlock.figure">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="ToolTip">
+            <Setter Property="MaxWidth" Value="380" />
+        </Style>
 
-        <!-- Buttons -->
+        <!-- ============ cards, headings, chips ============ -->
+        <Style Selector="l|HudCard">
+            <Setter Property="Background">
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#EB111522" Offset="0" />
+                    <GradientStop Color="#EB0B0D16" Offset="1" />
+                </LinearGradientBrush>
+            </Setter>
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource LineSoft}" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Border>
+                        <l:HudCorners Accent="{TemplateBinding Accent}" Strong="{TemplateBinding Strong}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="l|PageHead">
+            <Setter Property="Margin" Value="0,0,0,18" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <DockPanel>
+                        <l:HexIcon DockPanel.Dock="Left" Icon="{TemplateBinding Icon}" Width="58" Height="58" Margin="0,0,18,0" />
+                        <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding Content}" VerticalAlignment="Bottom" Margin="16,0,0,2" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{TemplateBinding Path}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource Neon}" />
+                            <TextBlock Text="{TemplateBinding Caps}" FontFamily="{StaticResource DisplayFont}" FontSize="27" FontWeight="SemiBold" />
+                            <TextBlock Text="{TemplateBinding Sub}" Classes="hint" FontSize="12.5" />
+                        </StackPanel>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="l|SectionHead">
+            <Setter Property="Margin" Value="0,26,0,12" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding Content}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="3" Height="18" Margin="0,0,10,0" Background="{Binding Accent, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Hex}}" />
+                                <l:Glyph DockPanel.Dock="Left" Icon="{TemplateBinding Icon}" Accent="{TemplateBinding Accent}" Width="18" Height="18" Margin="0,0,9,0"
+                                         IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Caps}" FontFamily="{StaticResource DisplayFont}" FontSize="16.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Count}" FontFamily="{StaticResource MonoFont}" FontSize="12" VerticalAlignment="Center" Margin="12,1,0,0"
+                                           IsVisible="{Binding Count, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Foreground="{Binding Accent, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Hex}}" />
+                                <Rectangle Height="1" Margin="14,2,0,0" VerticalAlignment="Center">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                            <GradientStop Color="#704FD8FF" Offset="0" />
+                                            <GradientStop Color="#004FD8FF" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </DockPanel>
+                            <TextBlock Text="{TemplateBinding Sub}" Classes="hint" Margin="13,4,0,0"
+                                       IsVisible="{Binding Sub, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="l|Chip">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border CornerRadius="10" Padding="9,2,9,3" BorderThickness="1"
+                            Background="{Binding Accent, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Hex}, ConverterParameter=12}"
+                            BorderBrush="{Binding Accent, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Hex}, ConverterParameter=32}">
+                        <TextBlock Text="{TemplateBinding Text}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{Binding Accent, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Hex}}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!-- ============ buttons: icon from l:Ui.Icon, then the caption ============ -->
         <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+            <Setter Property="Background" Value="{StaticResource Panel2}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
             <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="13,7" />
+            <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <l:Glyph Icon="{Binding (l:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="15" Height="15"
+                                     IsVisible="{Binding (l:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"
+                                              IsVisible="{Binding Content, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button:pointerover /template/ Border#b">
+            <Setter Property="Background" Value="{StaticResource Hover}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineHot}" />
+        </Style>
+        <Style Selector="Button:pressed /template/ Border#b"><Setter Property="Opacity" Value="0.8" /></Style>
+        <Style Selector="Button:disabled /template/ Border#b"><Setter Property="Opacity" Value="0.4" /></Style>
+        <Style Selector="Button:focus-visible /template/ Border#b"><Setter Property="BorderBrush" Value="{StaticResource Neon}" /></Style>
+
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="{StaticResource AccentGrad}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="15,7" />
+        </Style>
+        <Style Selector="Button.accent:pointerover /template/ Border#b">
+            <Setter Property="Background" Value="#8A62F2" />
+            <Setter Property="BorderBrush" Value="#C4ADFF" />
+        </Style>
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
         </Style>
         <Style Selector="Button.small">
-            <Setter Property="Padding" Value="11,5" />
+            <Setter Property="Padding" Value="10,5" />
             <Setter Property="FontSize" Value="12" />
         </Style>
         <Style Selector="Button.step">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector="Button.accent">
-            <Setter Property="Background" Value="{StaticResource Accent}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+        <Style Selector="Button.lang">
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        </Style>
+        <Style Selector="Button.lang.active">
+            <Setter Property="Background" Value="{StaticResource AccentGrad}" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AccentHover}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AccentHover}" />
-            <Setter Property="Foreground" Value="White" />
+        <!-- Whole card as a button (quick actions) -->
+        <Style Selector="Button.action">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <l:HudCard Name="card" Padding="14,12">
+                        <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                    </l:HudCard>
+                </ControlTemplate>
+            </Setter>
         </Style>
-        <Style Selector="Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#7845E8" />
-            <Setter Property="Foreground" Value="White" />
+        <Style Selector="Button.action:pointerover /template/ l|HudCard#card">
+            <Setter Property="Background" Value="{StaticResource Hover}" />
+            <Setter Property="Strong" Value="True" />
         </Style>
-        <Style Selector="Button.accent:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#3A2E60" />
-            <Setter Property="BorderBrush" Value="#3A2E60" />
-            <Setter Property="Foreground" Value="#9099AE" />
-        </Style>
-        <Style Selector="Button.flag">
-            <Setter Property="Padding" Value="3" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Opacity" Value="0.55" />
-        </Style>
-        <Style Selector="Button.flag.active">
-            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-            <Setter Property="Opacity" Value="1" />
-        </Style>
-        <Style Selector="Button.flag:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.flag:pointerover">
-            <Setter Property="Opacity" Value="1" />
-        </Style>
+        <Style Selector="Button.action:disabled /template/ l|HudCard#card"><Setter Property="Opacity" Value="0.35" /></Style>
 
-        <!-- Inputs -->
+        <!-- ============ inputs ============ -->
         <Style Selector="TextBox">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="9,6" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="10,6" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="ComboBox">
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="7" />
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
+        <!-- CheckBox = switch -->
+        <Style Selector="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Background="Transparent">
+                        <Panel Width="40" Height="22" VerticalAlignment="Center">
+                            <Border Name="track" CornerRadius="11" Background="#1A2036" BorderBrush="#34406A" BorderThickness="1" />
+                            <Ellipse Name="knob" Width="14" Height="14" Fill="{StaticResource Muted}" HorizontalAlignment="Left" Margin="4,0" />
+                        </Panel>
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"
+                                          IsVisible="{Binding Content, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="CheckBox:pointerover /template/ Border#track"><Setter Property="BorderBrush" Value="{StaticResource Accent}" /></Style>
+        <Style Selector="CheckBox:focus-visible /template/ Border#track"><Setter Property="BorderBrush" Value="{StaticResource Neon}" /></Style>
+        <Style Selector="CheckBox:checked /template/ Border#track">
+            <Setter Property="Background" Value="{StaticResource AccentGrad}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="CheckBox:checked /template/ Ellipse#knob">
+            <Setter Property="Fill" Value="White" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="CheckBox:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
 
-        <!-- Lists -->
+        <Style Selector="ProgressBar">
+            <Setter Property="MinHeight" Value="7" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="MinWidth" Value="60" />
+            <Setter Property="CornerRadius" Value="3.5" />
+            <Setter Property="Background" Value="#1E2538" />
+            <Setter Property="Foreground" Value="{StaticResource Neon}" />
+        </Style>
+
+        <!-- ============ lists ============ -->
         <Style Selector="ListBox">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
         </Style>
-        <Style Selector="ListBoxItem">
-            <Setter Property="Padding" Value="12,10" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Background" Value="{StaticResource Panel2}" />
+        <!-- Filter chips -->
+        <Style Selector="ListBox.chips">
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemsPanel"><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter>
         </Style>
-        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource Hover}" />
+        <Style Selector="ListBox.chips ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="b" CornerRadius="15" Padding="12,6" Margin="0,0,8,8" BorderThickness="1" Background="{StaticResource Panel2}" BorderBrush="{StaticResource Line}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </Style>
-        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="ListBox.chips ListBoxItem:pointerover /template/ Border#b"><Setter Property="BorderBrush" Value="{StaticResource LineHot}" /></Style>
+        <Style Selector="ListBox.chips ListBoxItem:selected"><Setter Property="Foreground" Value="{StaticResource Text}" /></Style>
+        <Style Selector="ListBox.chips ListBoxItem:selected /template/ Border#b">
             <Setter Property="Background" Value="{StaticResource AccentSoft}" />
             <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-            <Setter Property="BorderThickness" Value="1" />
         </Style>
-        <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="#33285A" />
-        </Style>
-
-        <!-- Plain list: rows without selection look -->
+        <!-- Table rows -->
         <Style Selector="ListBox.plain ListBoxItem">
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="CornerRadius" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="b" Background="Transparent" BorderBrush="{StaticResource LineSoft}" BorderThickness="0,0,0,1">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </Style>
-        <Style Selector="ListBox.plain ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="ListBox.plain ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
+        <Style Selector="ListBox.plain ListBoxItem:pointerover /template/ Border#b"><Setter Property="Background" Value="#151A30" /></Style>
 
-        <!-- Tabs -->
-        <Style Selector="TabItem">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="MinHeight" Value="38" />
-            <Setter Property="Padding" Value="12,0" />
-        </Style>
+        <!-- ============ navigation: the tab headers are the sidebar ============ -->
         <Style Selector="TabControl">
-            <Setter Property="Padding" Value="0,12,0,0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="232,*">
+                        <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource LineSoft}" BorderThickness="0,0,1,0">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,0,132">
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="0,6,0,8" />
+                            </ScrollViewer>
+                        </Border>
+                        <ContentPresenter Grid.Column="1" Name="PART_SelectedContentHost" Content="{TemplateBinding SelectedContent}" ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="ItemsPanel"><ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate></Setter>
         </Style>
-        <!-- locked rows (e.g. objects that cannot be removed yet) -->
-        <Style Selector="CheckBox:disabled">
-            <Setter Property="Opacity" Value="0.3" />
+        <Style Selector="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel Background="Transparent">
+                        <StackPanel Margin="14,10,14,7" IsVisible="{Binding (l:Ui.Group), RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border Name="rule" Height="1" Background="{StaticResource LineSoft}" Margin="0,0,0,12" />
+                            <TextBlock Text="{Binding (l:Ui.Group), RelativeSource={RelativeSource TemplatedParent}}" Classes="eyebrow" Margin="12,0,0,0" />
+                        </StackPanel>
+                        <Panel Margin="10,1">
+                            <Border Name="bg" CornerRadius="4" Background="Transparent" />
+                            <Border Name="sel" CornerRadius="4" BorderThickness="1" Opacity="0">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Color="#50A684FF" Offset="0" /><GradientStop Color="#08A684FF" Offset="1" /></LinearGradientBrush>
+                                </Border.Background>
+                                <Border.BorderBrush>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%"><GradientStop Color="#80A684FF" Offset="0" /><GradientStop Color="#00A684FF" Offset="1" /></LinearGradientBrush>
+                                </Border.BorderBrush>
+                            </Border>
+                            <Border Name="bar" Width="3" HorizontalAlignment="Left" Margin="0,6" Background="{StaticResource Accent}" Opacity="0" />
+                            <StackPanel Orientation="Horizontal" Margin="16,9,8,9">
+                                <l:Glyph Icon="{Binding (l:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="18" Height="18" Margin="0,0,13,0" />
+                                <ContentPresenter Content="{TemplateBinding Header}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Panel>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
         </Style>
+        <Style Selector="TabItem.first /template/ Border#rule"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="TabItem:pointerover"><Setter Property="Foreground" Value="{StaticResource Text}" /></Style>
+        <Style Selector="TabItem:pointerover /template/ Border#bg"><Setter Property="Background" Value="#141930" /></Style>
+        <Style Selector="TabItem:focus-visible /template/ Border#bg"><Setter Property="Background" Value="{StaticResource Hover}" /></Style>
+        <Style Selector="TabItem:selected"><Setter Property="Foreground" Value="{StaticResource Text}" /></Style>
+        <Style Selector="TabItem:selected /template/ Border#sel"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="TabItem:selected /template/ Border#bar"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="TabItem:disabled"><Setter Property="Opacity" Value="0.35" /></Style>
     </Application.Styles>
 </Application>

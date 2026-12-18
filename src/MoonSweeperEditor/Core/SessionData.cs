@@ -59,7 +59,7 @@ public sealed class TreeNode
     public int Level { get; set; }
 }
 
-/// <summary>One lifetime statistic. Kind is a Loc key ("StatEarned", "StatEarnedBy", "StatEarned2").</summary>
+/// <summary>One lifetime counter in kilograms. Kind is a Loc key ("StatDelivered", "StatCarried", "StatLaunched").</summary>
 public sealed class StatValue(string kind, string? player, int offset, double value)
 {
     public string Kind { get; } = kind;
@@ -89,9 +89,9 @@ public sealed class OwnedVehicle
     public double Odometer { get; init; }
     /// <summary>One level per upgrade, in the order of <see cref="GameData.VehicleUpgrades"/>.</summary>
     public required byte[] Levels { get; init; }
-    /// <summary>Position of the first level byte in <see cref="SessionData.Raw"/>.</summary>
+    /// <summary>Position of the first level byte in <see cref="SessionData.Stream"/>.</summary>
     public int LevelsOffset { get; init; }
-    /// <summary>Start and length of the whole record in <see cref="SessionData.Raw"/>.</summary>
+    /// <summary>Start and length of the whole record in <see cref="SessionData.Stream"/>.</summary>
     public int RecordOffset { get; init; }
     public int RecordLength { get; init; }
     /// <summary>Remove the vehicle (and its hopper contents) when the save is built.</summary>
@@ -146,6 +146,11 @@ public sealed class PlacedObject
 ///
 /// Strings and decimals use the .NET BinaryWriter layout. Offsets move between saves, so the block is
 /// located by trying every "team" wallet entry and accepting only a parse that re-serializes byte-identically.
+///
+/// Since game version 1.1 the same data is split into the sections 10–18 of a <see cref="Manifest"/>. Joined in that
+/// order they give the layout above (the tail ends with section 18), so both are read and written by the same code:
+///   10 statistics, wallet, inventories · 11 piles · 12 buildings · 13 hotbars, canisters · 14 conveyors · 15 rotations
+///   16 tool levels, upgrade tree, players, ... · 17 machines · 18 scores, radio, vehicles, ...
 /// </summary>
 public sealed class SessionData
 {
@@ -156,7 +161,14 @@ public sealed class SessionData
     // are still ruled out by the byte-identical round trip of the whole block.
     static readonly Regex IdPattern = new(@"^[\x21-\x7e]([\x20-\x7e]{0,126}[\x21-\x7e])?$", RegexOptions.Compiled);
 
+    const int FirstSection = 10, LastSection = 18, SettingsSection = 19, ResearchSection = 21, OriginalBuildings = 41;
+
+    /// <summary>The decompressed session as stored in session.moon.</summary>
     public byte[] Raw { get; }
+    /// <summary>The player data that all offsets refer to: <see cref="Raw"/>, or the joined sections of a 1.1 save.</summary>
+    public byte[] Stream { get; }
+    /// <summary>True for a save of game version 1.1 or later.</summary>
+    public bool IsModern => manifest is not null;
     public int Start { get; private set; }
     public int End { get; private set; }
 
@@ -174,6 +186,9 @@ public sealed class SessionData
     /// <summary>Objects placed in the world, in save order.</summary>
     public List<PlacedObject> Objects { get; } = [];
 
+    /// <summary>Number of regions of this moon (cleaned or not); 0 if the header was not recognised.</summary>
+    public int RegionTotal { get; private init; }
+
     public int PileCount { get; private set; }
     public int BuildingCount => Objects.Count;
     public int ConveyorCount { get; private set; }
@@ -181,6 +196,18 @@ public sealed class SessionData
     /// <summary>Ids of the objects that are removed when the save is built (for side files like robot_poses.moon).</summary>
     public IReadOnlyList<int> DeletedObjectIds => [.. Objects.Where(o => o.Delete).Select(o => o.Id)];
 
+    /// <summary>Research state; null in saves before 1.1 and in worlds without research (creative).</summary>
+    public ResearchState? Research { get; private set; }
+
+    /// <summary>World difficulty (0 standard, 1 relaxed, 2 challenging); null if the save has none.</summary>
+    public byte? Difficulty { get; set; }
+
+    /// <summary>Files that belong to the last <see cref="Build"/> and must be written before the session.</summary>
+    public IReadOnlyDictionary<string, byte[]> NewParts { get; private set; } = new Dictionary<string, byte[]>();
+
+    readonly Manifest? manifest;
+    readonly Func<string, byte[]?> loadPart;
+    readonly int[] sectionEnds = [];
     byte[] piles = [], conveyors = [], rotations = [];
     int nextObjectId;
     int vehicleListOffset = -1;
@@ -191,24 +218,81 @@ public sealed class SessionData
     static readonly bool[] ConveyorLayouts = [false, true];
     const int ConveyorBase = 48, ConveyorPoint = 24, MaxConveyorPoints = 64;
 
-    SessionData(byte[] raw) => Raw = raw;
+    SessionData(byte[] raw, byte[] stream, Manifest? manifest, int[] sectionEnds, Func<string, byte[]?> loadPart)
+    {
+        Raw = raw;
+        Stream = stream;
+        this.manifest = manifest;
+        this.sectionEnds = sectionEnds;
+        this.loadPart = loadPart;
+        RegionTotal = ReadRegionTotal(raw);
+    }
+
+    // The session starts with: int32 version, string identity, int32 seed, string settings JSON, int32 regions.
+    static int ReadRegionTotal(byte[] raw)
+    {
+        try
+        {
+            var r = new Reader(raw, 4);
+            r.Text(); r.I32(); r.LongText();
+            int n = r.I32();
+            return n is > 0 and <= 4_000_000 ? n : 0;
+        }
+        catch (Exception e) when (e is FormatException or DecoderFallbackException) { return 0; }
+    }
+
+    int SectionEnd(int id) => sectionEnds[id - FirstSection];
+    int SectionStart(int id) => id == FirstSection ? 0 : SectionEnd(id - 1);
+
+    /// <summary>Reads the same save again, without any edits.</summary>
+    public SessionData Reread() => Parse(Raw, loadPart);
+
+    /// <summary>Loader for the files next to a session.moon.</summary>
+    public static Func<string, byte[]?> PartsIn(string sessionDir) => name =>
+    {
+        string path = Path.Combine(sessionDir, name);
+        return File.Exists(path) ? File.ReadAllBytes(path) : null;
+    };
+
+    /// <summary>Loads a session.moon together with the files it refers to.</summary>
+    public static SessionData Load(string sessionPath) =>
+        Parse(MoonContainer.ReadRaw(sessionPath), PartsIn(Path.GetDirectoryName(sessionPath)!));
 
     public WalletEntry? Team => Wallet.FirstOrDefault(w => w.Owner == "team");
 
-    public static SessionData Parse(byte[] raw)
+    /// <summary>loadPart supplies the files a 1.1 save refers to (see <see cref="PartsIn"/>).</summary>
+    public static SessionData Parse(byte[] raw, Func<string, byte[]?>? loadPart = null)
     {
+        loadPart ??= _ => null;
+        byte[] stream = raw;
+        Manifest? manifest = null;
+        int[] ends = [];
+        if (Manifest.IsManifest(raw))
+        {
+            manifest = Manifest.Parse(raw, loadPart);
+            using var joined = new MemoryStream();
+            ends = new int[LastSection - FirstSection + 1];
+            for (int id = FirstSection; id <= LastSection; id++)
+            {
+                joined.Write(manifest.Read(id));
+                ends[id - FirstSection] = (int)joined.Length;
+            }
+            stream = joined.ToArray();
+        }
+
         var found = new List<SessionData>();
         var deepest = (Offset: -1, Section: "");
         int from = 0;
         while (true)
         {
-            int i = raw.AsSpan(from).IndexOf(TeamKey);
+            int i = stream.AsSpan(from).IndexOf(TeamKey);
             if (i < 0) break;
             i += from;
-            foreach (int start in CandidateStarts(raw, i))
+            foreach (int start in CandidateStarts(stream, i))
             foreach (bool legacy in ConveyorLayouts)
             {
-                var parsed = TryParse(raw, start, legacy, ref deepest);
+                if (manifest is not null && legacy) continue;
+                var parsed = TryParse(new SessionData(raw, stream, manifest, ends, loadPart) { Start = start, legacyConveyors = legacy }, ref deepest);
                 if (parsed is not null && !found.Any(f => f.Start == parsed.Start)) found.Add(parsed);
             }
             from = i + 1;
@@ -244,17 +328,18 @@ public sealed class SessionData
     }
 
     // deepest: the furthest point any candidate reached after a readable wallet, for the error message.
-    static SessionData? TryParse(byte[] raw, int start, bool legacyConveyors, ref (int Offset, string Section) deepest)
+    static SessionData? TryParse(SessionData data, ref (int Offset, string Section) deepest)
     {
-        var r = new Reader(raw, start);
+        int start = data.Start;
+        var r = new Reader(data.Stream, start);
         try
         {
-            var data = new SessionData(raw) { Start = start, legacyConveyors = legacyConveyors };
             data.Read(r);
             byte[] again = data.SerializeBlock();
-            if (!again.AsSpan().SequenceEqual(raw.AsSpan(start, data.End - start))) return null;
+            if (!again.AsSpan().SequenceEqual(data.Stream.AsSpan(start, data.End - start))) return null;
             data.ReadStats();
             data.ReadVehicles();
+            data.ReadWorldSettings();
             return data;
         }
         catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or EndOfStreamException or DecoderFallbackException or OverflowException)
@@ -262,6 +347,12 @@ public sealed class SessionData
             if (r.Section.Length > 0 && r.Pos - start > deepest.Offset) deepest = (r.Pos - start, r.Section);
             return null;
         }
+    }
+
+    /// <summary>In a 1.1 save each list must end exactly where its section does.</summary>
+    void EndSection(Reader r, int id)
+    {
+        if (IsModern && r.Pos != SectionEnd(id)) throw new FormatException();
     }
 
     void Read(Reader r)
@@ -280,6 +371,7 @@ public sealed class SessionData
             for (int t = 0; t < m; t++) inv.Tools.Add(new OwnedTool { Id = r.Id(IdPattern), Value = r.I32() });
             Inventories.Add(inv);
         }
+        EndSection(r, 10);
 
         r.Section = "piles";
         int s = r.Pos;
@@ -287,6 +379,7 @@ public sealed class SessionData
         PileCount = r.Count(10_000_000);
         for (int k = 0; k < PileCount; k++) { r.I32(); r.Text(); r.Skip(57); }
         piles = r.Slice(s);
+        EndSection(r, 11);
 
         r.Section = "buildings";
         nextObjectId = r.I32();
@@ -301,6 +394,7 @@ public sealed class SessionData
             int kind = r.I32();
             Objects.Add(new PlacedObject { Id = id, Owner = owner, X = x, Y = y, Z = z, Kind = kind, Record = r.Slice(s) });
         }
+        EndSection(r, 12);
 
         r.Section = "hotbars";
         n = r.Count(64);
@@ -322,11 +416,15 @@ public sealed class SessionData
         for (int k = 0; k < n; k++)
             Canisters.Add(new Canister { Key = r.Text(), Amount = r.F64(), Capacity = r.F64() });
 
+        EndSection(r, 13);
+
         r.Section = "conveyors";
         s = r.Pos;
         r.I32();
         ConveyorCount = r.Count(10_000_000);
-        for (int k = 0; k < ConveyorCount; k++)
+        // 1.1 added rails and belt marks to the records; the section's length is known there, so they are not read.
+        if (IsModern) r.Skip(SectionEnd(14) - r.Pos);
+        else for (int k = 0; k < ConveyorCount; k++)
         {
             r.I32();
             r.Text();
@@ -342,7 +440,8 @@ public sealed class SessionData
         r.Section = "rotations";
         s = r.Pos;
         n = r.Count(10_000_000);
-        r.Skip(n * 24);
+        if (IsModern) r.Skip(SectionEnd(15) - r.Pos); // records of 28 bytes since 1.1
+        else r.Skip(n * 24);
         r.I32();
         r.I32();
         rotations = r.Slice(s);
@@ -372,29 +471,29 @@ public sealed class SessionData
     }
 
     // Statistics directly in front of the wallet:
-    //   bool 1 | double earned | int32 n × (string player, double earned) | double earned
+    //   bool 1 | double delivered kg | int32 n × (string player, double carried kg) | double launched kg
     // Found by scanning backwards for a layout that ends exactly at the wallet; only patched in place.
     void ReadStats()
     {
         for (int p = Start - MinStatsSize; p >= Math.Max(0, Start - MinStatsSize - 1024); p--)
         {
-            if (Raw[p] != 1) continue;
+            if (Stream[p] != 1) continue;
             try
             {
-                var r = new Reader(Raw, p + 1);
-                var offsets = new List<(string Kind, string? Player, int Offset)> { ("StatEarned", null, r.Pos) };
+                var r = new Reader(Stream, p + 1);
+                var offsets = new List<(string Kind, string? Player, int Offset)> { ("StatDelivered", null, r.Pos) };
                 if (!Finite(r.F64())) continue;
                 int n = r.Count(16);
                 for (int k = 0; k < n; k++)
                 {
                     string who = r.Text();
-                    offsets.Add(("StatEarnedBy", who, r.Pos));
+                    offsets.Add(("StatCarried", who, r.Pos));
                     if (!Finite(r.F64())) throw new FormatException();
                 }
-                offsets.Add(("StatEarned2", null, r.Pos));
+                offsets.Add(("StatLaunched", null, r.Pos));
                 if (!Finite(r.F64()) || r.Pos != Start) continue;
 
-                Stats.AddRange(offsets.Select(o => new StatValue(o.Kind, o.Player, o.Offset, BitConverter.ToDouble(Raw, o.Offset))));
+                Stats.AddRange(offsets.Select(o => new StatValue(o.Kind, o.Player, o.Offset, BitConverter.ToDouble(Stream, o.Offset))));
                 return;
             }
             catch (FormatException) { }
@@ -408,22 +507,27 @@ public sealed class SessionData
     //   int32 n × (int32 garage, byte kind, string owner, string ownerName, byte, string driver,
     //              3 × float position, 4 × float rotation, double odometer, byte m, m × byte level)
     // The list is found by scanning the rest of the data for a run that matches this layout exactly;
-    // if there is not exactly one, vehicles are left alone.
-    const int MaxVehicles = 64, MaxVehicleUpgrades = 16, MaxVehicleLevel = 20;
+    // if there is not exactly one, vehicles are left alone. Upgrade levels such as 1 0 0 0 at the end of a record look like
+    // the count of a list of one that starts with the next vehicle, so the inside of a list that was found is skipped.
+    const int MaxVehicles = 4096, MaxVehicleUpgrades = 16, MaxVehicleLevel = 20;
+
+    /// <summary>True if the save has vehicle hoppers but the vehicle list was not recognised.</summary>
+    public bool VehiclesUnread => Vehicles.Count == 0 && Canisters.Any(c => c.Key.StartsWith("garage/", StringComparison.Ordinal));
 
     void ReadVehicles()
     {
         List<OwnedVehicle>? found = null;
         int foundAt = -1;
-        for (int p = End; p + 4 <= Raw.Length; p++)
+        for (int p = IsModern ? SectionStart(18) : End; p + 4 <= Stream.Length; p++)
         {
-            int n = BinaryPrimitives.ReadInt32LittleEndian(Raw.AsSpan(p));
+            int n = BinaryPrimitives.ReadInt32LittleEndian(Stream.AsSpan(p));
             if (n is < 1 or > MaxVehicles) continue;
             var list = TryReadVehicles(p);
             if (list is null) continue;
             if (found is not null) return; // ambiguous
             found = list;
             foundAt = p;
+            p = list[^1].RecordOffset + list[^1].RecordLength - 1;
         }
         if (found is null) return;
         Vehicles.AddRange(found);
@@ -434,7 +538,7 @@ public sealed class SessionData
     {
         try
         {
-            var r = new Reader(Raw, p);
+            var r = new Reader(Stream, p);
             int n = r.Count(MaxVehicles);
             var list = new List<OwnedVehicle>(n);
             Span<float> f = stackalloc float[7];
@@ -478,6 +582,9 @@ public sealed class SessionData
         }
     }
 
+    // Positions in the block written last: end of the inventories, piles, buildings and canisters.
+    readonly int[] blockMarks = new int[4];
+
     byte[] SerializeBlock()
     {
         using var ms = new MemoryStream();
@@ -493,11 +600,14 @@ public sealed class SessionData
                 foreach (var t in inv.Tools) { w.Write(t.Id); w.Write(t.Value); }
             }
 
+            blockMarks[0] = (int)ms.Position;
             w.Write(piles);
+            blockMarks[1] = (int)ms.Position;
             w.Write(nextObjectId); // ids of removed objects are not reused, like in the game
             var kept = Objects.Where(o => !o.Delete).ToList();
             w.Write(kept.Count);
             foreach (var o in kept) w.Write(o.Record);
+            blockMarks[2] = (int)ms.Position;
 
             w.Write(Hotbars.Count);
             foreach (var bar in Hotbars)
@@ -514,6 +624,7 @@ public sealed class SessionData
             w.Write(canisters.Count);
             foreach (var c in canisters) { w.Write(c.Key); w.Write(c.Amount); w.Write(c.Capacity); }
 
+            blockMarks[3] = (int)ms.Position;
             w.Write(conveyors);
             w.Write(rotations);
 
@@ -534,13 +645,34 @@ public sealed class SessionData
         return ms.ToArray();
     }
 
-    /// <summary>Returns new decompressed session data with all edits applied.</summary>
+    /// <summary>Research and difficulty have their own sections in 1.1 saves.</summary>
+    void ReadWorldSettings()
+    {
+        if (manifest is null) return;
+        if (manifest.Has(ResearchSection)) Research = ResearchState.Read(manifest.Read(ResearchSection), Trees);
+        // The settings section ends with: byte creative, byte difficulty.
+        if (manifest.Has(SettingsSection) && manifest.Read(SettingsSection) is [.., 0, <= 2 and var level]) Difficulty = level;
+    }
+
+    /// <summary>
+    /// The game drops the save if more kilograms wait for payment than were delivered and not launched yet.
+    /// Statistics: delivered kg, kg carried per player, launched kg.
+    /// </summary>
+    void KeepPendingBacked()
+    {
+        if (Stats.Count < 2) return;
+        double needed = Stats[^1].Value + (double)Wallet.Sum(w => w.PendingKilograms);
+        if (Stats[0].Value + 1e-6 < needed) Stats[0].Value = needed; // same tolerance as the game
+    }
+
+    /// <summary>Returns new decompressed session data with all edits applied. For 1.1 saves see also <see cref="NewParts"/>.</summary>
     public byte[] Build()
     {
+        KeepPendingBacked();
         byte[] block = SerializeBlock();
 
         // Everything behind the block is kept, except for the vehicle levels (patched in place) and removed vehicles.
-        byte[] tail = Raw.AsSpan(End).ToArray();
+        byte[] tail = Stream.AsSpan(End).ToArray();
         foreach (var v in Vehicles)
             v.Levels.CopyTo(tail, v.LevelsOffset - End);
         var removed = Vehicles.Where(v => v.Delete).OrderBy(v => v.RecordOffset).ToList();
@@ -564,13 +696,62 @@ public sealed class SessionData
         }
 
         var result = new byte[Start + block.Length + tail.Length];
-        Raw.AsSpan(0, Start).CopyTo(result);
+        Stream.AsSpan(0, Start).CopyTo(result);
         block.CopyTo(result, Start);
         tail.CopyTo(result, Start + block.Length);
 
         foreach (var stat in Stats)
             BinaryPrimitives.WriteDoubleLittleEndian(result.AsSpan(stat.Offset), stat.Value);
-        return result;
+        return manifest is null ? result : BuildManifest(result);
+    }
+
+    /// <summary>Cuts the edited player data back into its sections and puts them into a fresh copy of the directory.</summary>
+    byte[] BuildManifest(byte[] edited)
+    {
+        var target = Manifest.Parse(Raw, loadPart);
+
+        // Lengths after the edit. Sections 11, 14, 15 and 17 never change; the others are measured from the written block.
+        var lengths = new int[LastSection - FirstSection + 1];
+        for (int id = FirstSection; id <= LastSection; id++) lengths[id - FirstSection] = SectionEnd(id) - SectionStart(id);
+        lengths[10 - FirstSection] = blockMarks[0] + Start;
+        lengths[12 - FirstSection] = blockMarks[2] - blockMarks[1];
+        lengths[13 - FirstSection] = blockMarks[3] - blockMarks[2];
+        lengths[18 - FirstSection] -= Vehicles.Where(v => v.Delete).Sum(v => v.RecordLength);
+        lengths[16 - FirstSection] = edited.Length - lengths.Where((_, i) => i != 16 - FirstSection).Sum();
+
+        int at = 0;
+        for (int id = FirstSection; id <= LastSection; id++)
+        {
+            int length = lengths[id - FirstSection];
+            target.Replace(id, edited.AsSpan(at, length).ToArray());
+            at += length;
+        }
+
+        var gone = DeletedObjectIds.ToHashSet();
+        if (gone.Count > 0 && target.Has(OriginalBuildings))
+            target.Replace(OriginalBuildings, WithoutOriginalBuildings(target.Read(OriginalBuildings), gone));
+        if (Research is { } research)
+            target.Replace(ResearchSection, research.Write(gone));
+        if (Difficulty is { } level)
+        {
+            byte[] settings = [.. target.Read(SettingsSection)];
+            settings[^1] = level;
+            target.Replace(SettingsSection, settings);
+        }
+
+        NewParts = target.NewParts;
+        return target.Build();
+    }
+
+    // Section 41 lists the buildings that came from a 1.0.7 world: n × (int32 object id, int32 kind), no count.
+    // The game refuses the whole save if one of them no longer exists.
+    static byte[] WithoutOriginalBuildings(byte[] section, HashSet<int> gone)
+    {
+        if (section.Length % 8 != 0) throw new InvalidDataException(Loc.T("ErrSectionDamaged", OriginalBuildings));
+        using var ms = new MemoryStream(section.Length);
+        for (int p = 0; p < section.Length; p += 8)
+            if (!gone.Contains(BinaryPrimitives.ReadInt32LittleEndian(section.AsSpan(p)))) ms.Write(section, p, 8);
+        return ms.ToArray();
     }
 
     static bool IsPrintable(ReadOnlySpan<byte> s)
@@ -617,6 +798,21 @@ public sealed class SessionData
             int hi = BinaryPrimitives.ReadInt32LittleEndian(s[8..]), flags = BinaryPrimitives.ReadInt32LittleEndian(s[12..]);
             if ((flags & 0x7F00FFFF) != 0 || ((flags >> 16) & 0xFF) > 28) throw new FormatException();
             return new decimal([lo, mid, hi, flags]);
+        }
+
+        /// <summary>Skips a string of any length.</summary>
+        public void LongText()
+        {
+            int len = 0, shift = 0;
+            while (true)
+            {
+                if (shift > 28) throw new FormatException();
+                byte b = Take(1)[0];
+                len |= (b & 0x7F) << shift;
+                shift += 7;
+                if (b < 0x80) break;
+            }
+            Take(len);
         }
 
         public string Text()

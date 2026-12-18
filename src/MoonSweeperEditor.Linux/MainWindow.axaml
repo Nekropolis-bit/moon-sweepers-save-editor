@@ -4,7 +4,7 @@
         x:Class="MoonSweeperEditor.MainWindow"
         Title="Moon Sweepers – Savegame Editor"
         Icon="/Assets/icon.png"
-        Width="1320" Height="860" MinWidth="1060" MinHeight="680"
+        Width="1440" Height="920" MinWidth="1180" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontSize="13">
 
@@ -12,555 +12,741 @@
         <l:ChoiceConverter x:Key="ChoiceConverter" />
     </Window.Resources>
 
-    <Grid ColumnDefinitions="300,*">
+    <Border Background="{StaticResource Bg}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="56" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="32" />
+            </Grid.RowDefinitions>
 
-        <!-- ============ Sidebar ============ -->
-        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="16">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,18">
-                    <Image Source="/Assets/icon.png" Width="52" Height="52" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="Moon Sweepers" FontSize="17" FontWeight="Bold" />
-                        <TextBlock Text="{l:T Subtitle}" Foreground="{StaticResource Muted}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <Button x:Name="FlagEn" Classes="flag" Click="LanguageEnglish_Click">
-                                <Image Source="{StaticResource FlagUS}" Width="26" Height="14" Stretch="Fill" />
-                            </Button>
-                            <Button x:Name="FlagDe" Classes="flag" Click="LanguageGerman_Click">
-                                <Image Source="{StaticResource FlagDE}" Width="26" Height="14" Stretch="Fill" />
-                            </Button>
-                        </StackPanel>
+            <!-- ============ title bar: which world, language, save ============ -->
+            <Border Background="{StaticResource Surface}" />
+            <Border Height="1" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                        <GradientStop Color="#00A684FF" Offset="0" />
+                        <GradientStop Color="#B0A684FF" Offset="0.18" />
+                        <GradientStop Color="#664FD8FF" Offset="0.55" />
+                        <GradientStop Color="#004FD8FF" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Width="232">
+                    <Image Source="/Assets/icon.png" Width="34" Height="34" Margin="16,0,11,0" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="MOON SWEEPERS" FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" FontSize="15.5" />
+                        <TextBlock x:Name="VersionText" Text="SAVEGAME EDITOR" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="{StaticResource Neon}" />
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="8">
-                    <Button Content="{l:T Reload}" Click="Reload_Click" HorizontalAlignment="Stretch" />
-                    <Button Content="{l:T OpenSaveFolder}" Click="OpenSaveFolder_Click" HorizontalAlignment="Stretch" />
-                    <Button Content="{l:T ChooseSaveFolder}" Click="ChooseSaveFolder_Click" HorizontalAlignment="Stretch" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Border CornerRadius="8" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Field}" Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="FlagEn" Classes="lang" Content="EN" Click="LanguageEnglish_Click" />
+                            <Button x:Name="FlagDe" Classes="lang" Content="DE" Click="LanguageGerman_Click" />
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="DiscardButton" Classes="ghost" l:Ui.Icon="undo" Content="{l:T Discard}" Click="Discard_Click" Margin="0,0,6,0" IsEnabled="False" />
+                    <Button x:Name="SaveButton" Classes="accent" l:Ui.Icon="save" Content="{l:T SaveChanges}" Click="Save_Click" IsEnabled="False" />
                 </StackPanel>
 
-                <TextBlock DockPanel.Dock="Top" Text="{l:T SaveGames}" Foreground="{StaticResource Muted}" FontSize="11"
-                           FontWeight="SemiBold" Margin="2,0,0,8" />
-
-                <ListBox x:Name="SlotList" SelectionChanged="SlotList_SelectionChanged">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel>
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding LastPlayedText}" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <l:Glyph Icon="moon" Width="18" Height="18" Stroke="{StaticResource Neon}" Margin="16,0,10,0" />
+                    <ComboBox x:Name="SlotList" Width="300" MinHeight="36" SelectionChanged="SlotList_SelectionChanged" ToolTip.Tip="{l:T SaveGames}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Width="258">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding BalanceText}" Foreground="{StaticResource Gold}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    <l:Chip DockPanel.Dock="Right" Text="{Binding Badge}" Accent="{Binding BadgeAccent}" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                 </DockPanel>
-                                <TextBlock Text="{Binding BalanceText}" Foreground="{StaticResource Gold}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,2" />
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock Text="{Binding PlayTimeText}" Foreground="{StaticResource Muted}" FontSize="11" />
-                                    <TextBlock Text="·" Foreground="{StaticResource Muted}" FontSize="11" Margin="4,0" />
-                                    <TextBlock Text="{Binding RegionsText}" Foreground="{StaticResource Muted}" FontSize="11" />
-                                    <TextBlock Text="{l:T Regions}" Foreground="{StaticResource Muted}" FontSize="11" />
-                                </StackPanel>
-                                <TextBlock Text="{Binding Error}" Foreground="{StaticResource Bad}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
-                                           IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Classes="ghost" l:Ui.Icon="reload" Padding="10,9" Click="Reload_Click" ToolTip.Tip="{l:T Reload}" Margin="6,0,0,0" />
+                    <Button Classes="ghost" l:Ui.Icon="folder" Padding="10,9" Click="OpenSaveFolder_Click" ToolTip.Tip="{l:T OpenSaveFolder}" />
+                    <Button Classes="ghost" l:Ui.Icon="folderplus" Padding="10,9" Click="ChooseSaveFolder_Click" ToolTip.Tip="{l:T ChooseSaveFolder}" />
+                </StackPanel>
             </DockPanel>
-        </Border>
 
-        <!-- ============ Main ============ -->
-        <DockPanel Grid.Column="1" Margin="22,18,22,16">
-
-            <!-- Game running banner -->
-            <Border x:Name="GameRunningBanner" DockPanel.Dock="Top" Background="{StaticResource WarnSoft}" BorderBrush="{StaticResource Warn}"
-                    BorderThickness="1" CornerRadius="10" Padding="14,9" Margin="0,0,0,12" IsVisible="False">
-                <TextBlock Foreground="{StaticResource Warn}" TextWrapping="Wrap" Text="{l:T GameRunning}" />
-            </Border>
-
-            <!-- Header -->
-            <Border DockPanel.Dock="Top" Classes="card" Padding="18,14">
+            <!-- Game running -->
+            <Border x:Name="GameRunningBanner" Grid.Row="1" Background="{StaticResource WarnSoft}" BorderBrush="#66FFC24D" BorderThickness="0,0,0,1" Padding="20,9" IsVisible="False">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <StackPanel Margin="18,0">
-                            <TextBlock Text="{l:T PlayTime}" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
-                            <TextBlock x:Name="HeaderPlayTime" Text="–" FontSize="15" FontWeight="SemiBold" />
-                        </StackPanel>
-                        <StackPanel Margin="18,0">
-                            <TextBlock Text="{l:T RegionsHeader}" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
-                            <TextBlock x:Name="HeaderRegions" Text="–" FontSize="15" FontWeight="SemiBold" />
-                        </StackPanel>
-                        <StackPanel Margin="18,0,0,0">
-                            <TextBlock Text="{l:T LastPlayed}" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
-                            <TextBlock x:Name="HeaderLastPlayed" Text="–" FontSize="15" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock x:Name="HeaderTitle" Classes="h1" />
-                        <TextBlock x:Name="HeaderPath" Classes="hint" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                    </StackPanel>
+                    <l:Glyph DockPanel.Dock="Left" Icon="warning" Stroke="{StaticResource Warn}" Margin="0,0,12,0" />
+                    <TextBlock Text="{l:T GameRunning}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
 
-            <!-- Bottom bar -->
-            <Border DockPanel.Dock="Bottom" Classes="card" Padding="14,10" Margin="0,12,0,0">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button x:Name="DiscardButton" Content="{l:T Discard}" Click="Discard_Click" Margin="0,0,10,0" IsEnabled="False" />
-                        <Button x:Name="SaveButton" Content="{l:T SaveChanges}" Classes="accent" Padding="18,8" Click="Save_Click" IsEnabled="False" />
-                    </StackPanel>
-                    <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{StaticResource Muted}" VerticalAlignment="Center" Margin="2,0,10,0" />
-                    <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
-                               Text="{l:T Ready}" />
-                </DockPanel>
-            </Border>
+            <!-- ============ backdrop: star chart grid and two glows ============ -->
+            <Grid Grid.Row="2" Margin="232,0,0,0" IsHitTestVisible="False" ClipToBounds="True">
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <DrawingBrush TileMode="Tile" SourceRect="0,0,48,48" DestinationRect="0,0,48,48" Stretch="None">
+                            <DrawingBrush.Drawing>
+                                <GeometryDrawing Geometry="M0,0 L48,0 M0,0 L0,48"><GeometryDrawing.Pen><Pen Brush="#0F1422" Thickness="1" /></GeometryDrawing.Pen></GeometryDrawing>
+                            </DrawingBrush.Drawing>
+                        </DrawingBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <RadialGradientBrush Center="80%,-5%" GradientOrigin="80%,-5%" RadiusX="70%" RadiusY="55%">
+                            <GradientStop Color="#2E8A5CFF" Offset="0" />
+                            <GradientStop Color="#104FD8FF" Offset="0.5" />
+                            <GradientStop Color="#004FD8FF" Offset="1" />
+                        </RadialGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <RadialGradientBrush Center="0%,102%" GradientOrigin="0%,102%" RadiusX="55%" RadiusY="70%">
+                            <GradientStop Color="#1A4FD8FF" Offset="0" />
+                            <GradientStop Color="#004FD8FF" Offset="1" />
+                        </RadialGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Grid>
 
-            <!-- Tabs -->
-            <TabControl x:Name="Tabs" Margin="0,8,0,0" IsEnabled="False">
+            <TabControl x:Name="Tabs" Grid.Row="2" IsEnabled="False">
 
-                <!-- ===== Money ===== -->
-                <TabItem Header="{l:T TabMoney}">
+                <!-- ===================== Overview ===================== -->
+                <TabItem Header="{l:T TabOverview}" l:Ui.Icon="overview" l:Ui.Group="{l:T NavWorld}" Classes="first">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <Border Classes="card">
+                        <StackPanel x:Name="OverviewPage" Margin="32,24,32,36">
+                            <l:PageHead Icon="overview" Path="MOON://OVERVIEW" Title="{l:T TabOverview}" Sub="{l:T SubOverview}" />
+
+                            <l:HudCard Accent="#A684FF" Strong="True" Padding="28,18">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Margin="0,0,30,0" VerticalAlignment="Center">
+                                            <l:Ring Fraction="{Binding Research}" Accent="#4FD8FF" Icon="flask" />
+                                            <TextBlock Text="{l:T OvResearch}" Classes="eyebrow" HorizontalAlignment="Center" Margin="0,9,0,0" />
+                                            <TextBlock Text="{Binding ResearchText}" Classes="hint" FontSize="11.5" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,30,0" VerticalAlignment="Center">
+                                            <l:Ring Fraction="{Binding Upgrades}" Accent="#A684FF" Icon="upgrades" />
+                                            <TextBlock Text="{l:T OvUpgrades}" Classes="eyebrow" HorizontalAlignment="Center" Margin="0,9,0,0" />
+                                            <TextBlock Text="{Binding UpgradesText}" Classes="hint" FontSize="11.5" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <l:Ring Fraction="{Binding Tools}" Accent="#FFD36B" Icon="brush" />
+                                            <TextBlock Text="{l:T OvTools}" Classes="eyebrow" HorizontalAlignment="Center" Margin="0,9,0,0" />
+                                            <TextBlock Text="{Binding ToolsText}" Classes="hint" FontSize="11.5" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <l:MoonGauge DockPanel.Dock="Left" Fraction="{Binding Cleaned}" Margin="0,0,28,0" />
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock Text="{l:T OvWorld}" Classes="eyebrow" />
+                                        <TextBlock Text="{Binding World}" FontFamily="{StaticResource DisplayFont}" FontSize="32" FontWeight="SemiBold" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding LastPlayed}" Classes="hint" Margin="0,1,0,9" />
+                                        <WrapPanel>
+                                            <l:Chip Text="{Binding Badge}" Accent="{Binding BadgeAccent}" Margin="0,0,8,0" />
+                                            <l:Chip Text="{Binding Difficulty}" Accent="#A684FF" IsVisible="{Binding HasDifficulty}" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{l:T OvCleaned}" Classes="eyebrow" Margin="0,14,0,0" />
+                                        <TextBlock Text="{Binding CleanedText}" Classes="figure" />
+                                        <TextBlock Text="{Binding Regions}" Classes="hint" FontSize="11.5" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </l:HudCard>
+
+                            <l:CardGrid MinItemWidth="178" Margin="0,14,0,0">
+                                <l:HudCard Padding="16,13">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:HexIcon Icon="coins" Accent="#FFD36B" Width="34" Height="34" Margin="0,0,10,0" /><TextBlock Text="{l:T OvMoney}" Classes="eyebrow" VerticalAlignment="Center" /></StackPanel>
+                                        <TextBlock Text="{Binding Money}" Classes="figure" FontSize="19" Foreground="{StaticResource Gold}" Margin="0,9,0,0" />
+                                    </StackPanel>
+                                </l:HudCard>
+                                <l:HudCard Padding="16,13">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:HexIcon Icon="clock" Accent="#4FD8FF" Width="34" Height="34" Margin="0,0,10,0" /><TextBlock Text="{l:T OvPlayTime}" Classes="eyebrow" VerticalAlignment="Center" /></StackPanel>
+                                        <TextBlock Text="{Binding PlayTime}" Classes="figure" FontSize="19" Foreground="{StaticResource Neon}" Margin="0,9,0,0" />
+                                    </StackPanel>
+                                </l:HudCard>
+                                <l:HudCard Padding="16,13">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:HexIcon Icon="truck" Accent="#4CD685" Width="34" Height="34" Margin="0,0,10,0" /><TextBlock Text="{l:T OvVehicles}" Classes="eyebrow" VerticalAlignment="Center" /></StackPanel>
+                                        <TextBlock Text="{Binding Vehicles}" Classes="figure" FontSize="19" Foreground="{StaticResource Good}" Margin="0,9,0,0" />
+                                    </StackPanel>
+                                </l:HudCard>
+                                <l:HudCard Padding="16,13">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:HexIcon Icon="layers" Accent="#7FA8FF" Width="34" Height="34" Margin="0,0,10,0" /><TextBlock Text="{l:T OvObjects}" Classes="eyebrow" VerticalAlignment="Center" /></StackPanel>
+                                        <TextBlock Text="{Binding Objects}" Classes="figure" FontSize="19" Foreground="#7FA8FF" Margin="0,9,0,0" />
+                                    </StackPanel>
+                                </l:HudCard>
+                                <l:HudCard Padding="16,13">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:HexIcon Icon="silo" Accent="#FF7FB0" Width="34" Height="34" Margin="0,0,10,0" /><TextBlock Text="{l:T OvStorage}" Classes="eyebrow" VerticalAlignment="Center" /></StackPanel>
+                                        <TextBlock Text="{Binding Storage}" Classes="figure" FontSize="19" Foreground="#FF7FB0" Margin="0,9,0,0" />
+                                        <TextBlock Text="{Binding StorageHint}" Classes="hint" FontSize="11" />
+                                    </StackPanel>
+                                </l:HudCard>
+                                <l:HudCard Padding="16,13">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:HexIcon Icon="upload" Accent="#A684FF" Width="34" Height="34" Margin="0,0,10,0" /><TextBlock Text="{l:T OvLaunched}" Classes="eyebrow" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="90" /></StackPanel>
+                                        <TextBlock Text="{Binding Launched}" Classes="figure" FontSize="19" Foreground="{StaticResource Accent}" Margin="0,9,0,0" />
+                                    </StackPanel>
+                                </l:HudCard>
+                            </l:CardGrid>
+
+                            <l:SectionHead Title="{l:T QuickActions}" Sub="{l:T QuickActionsHint}" Icon="bolt" />
+                            <l:CardGrid MinItemWidth="290" MaxColumns="3">
+                                <Button Classes="action" Tag="10000000" Click="AddMoney_Click">
+                                    <DockPanel><l:HexIcon DockPanel.Dock="Left" Icon="coins" Accent="#FFD36B" Width="46" Height="46" Margin="0,0,14,0" />
+                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{l:T QaMoney}" Classes="cardtitle" /><TextBlock Text="{l:T QaMoneyHint}" Classes="hint" /></StackPanel></DockPanel>
+                                </Button>
+                                <Button Classes="action" Click="QuickTools_Click">
+                                    <DockPanel><l:HexIcon DockPanel.Dock="Left" Icon="brush" Accent="#A684FF" Width="46" Height="46" Margin="0,0,14,0" />
+                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{l:T QaTools}" Classes="cardtitle" /><TextBlock Text="{l:T QaToolsHint}" Classes="hint" /></StackPanel></DockPanel>
+                                </Button>
+                                <Button Classes="action" Click="TreeMax_Click">
+                                    <DockPanel><l:HexIcon DockPanel.Dock="Left" Icon="upgrades" Accent="#4CD685" Width="46" Height="46" Margin="0,0,14,0" />
+                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{l:T QaTree}" Classes="cardtitle" /><TextBlock Text="{l:T QaTreeHint}" Classes="hint" /></StackPanel></DockPanel>
+                                </Button>
+                                <Button x:Name="QuickResearch" Classes="action" Tag="all" Click="ResearchAll_Click">
+                                    <DockPanel><l:HexIcon DockPanel.Dock="Left" Icon="flask" Accent="#4FD8FF" Width="46" Height="46" Margin="0,0,14,0" />
+                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{l:T QaResearch}" Classes="cardtitle" /><TextBlock Text="{l:T QaResearchHint}" Classes="hint" /></StackPanel></DockPanel>
+                                </Button>
+                                <Button x:Name="QuickVehicles" Classes="action" Click="VehiclesMaxAll_Click">
+                                    <DockPanel><l:HexIcon DockPanel.Dock="Left" Icon="truck" Accent="#7FA8FF" Width="46" Height="46" Margin="0,0,14,0" />
+                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{l:T QaVehicles}" Classes="cardtitle" /><TextBlock Text="{l:T QaVehiclesHint}" Classes="hint" /></StackPanel></DockPanel>
+                                </Button>
+                                <Button Classes="action" Click="QuickStorage_Click">
+                                    <DockPanel><l:HexIcon DockPanel.Dock="Left" Icon="silo" Accent="#FF7FB0" Width="46" Height="46" Margin="0,0,14,0" />
+                                        <StackPanel VerticalAlignment="Center"><TextBlock Text="{l:T QaStorage}" Classes="cardtitle" /><TextBlock Text="{l:T QaStorageHint}" Classes="hint" /></StackPanel></DockPanel>
+                                </Button>
+                            </l:CardGrid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ===================== Money ===================== -->
+                <TabItem Header="{l:T TabMoney}" l:Ui.Icon="coins">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="coins" Path="MOON://MONEY" Title="{l:T TabMoney}" Sub="{l:T SubMoney}" />
+
+                            <l:HudCard Accent="#FFD36B" Strong="True" Padding="24,20">
                                 <StackPanel>
-                                    <TextBlock Text="{l:T TeamBalance}" Classes="h2" />
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="$" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Gold}"
-                                                   VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <TextBox x:Name="BalanceBox" DockPanel.Dock="Left" FontSize="24" FontWeight="SemiBold" Width="360"
-                                                 TextChanged="BalanceBox_TextChanged" />
+                                    <TextBlock Text="{l:T TeamBalance}" Classes="cardtitle" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <TextBlock Text="$" FontFamily="{StaticResource DisplayFont}" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource Gold}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <TextBox x:Name="BalanceBox" FontFamily="{StaticResource DisplayFont}" FontSize="27" Foreground="{StaticResource Gold}" Width="380" Padding="12,7" TextChanged="BalanceBox_TextChanged" />
                                         <TextBlock x:Name="BalanceError" Foreground="{StaticResource Bad}" VerticalAlignment="Center" Margin="14,0,0,0" />
-                                    </DockPanel>
-                                    <WrapPanel x:Name="QuickAmounts" Margin="0,12,0,0">
+                                    </StackPanel>
+                                    <WrapPanel x:Name="QuickAmounts" Margin="0,16,0,6">
                                         <Button Classes="small" Tag="10000" Click="AddMoney_Click" Margin="0,0,8,8" />
                                         <Button Classes="small" Tag="100000" Click="AddMoney_Click" Margin="0,0,8,8" />
                                         <Button Classes="small" Tag="1000000" Click="AddMoney_Click" Margin="0,0,8,8" />
                                         <Button Classes="small" Tag="10000000" Click="AddMoney_Click" Margin="0,0,8,8" />
                                         <Button Classes="small" Tag="=999999999" Click="AddMoney_Click" Margin="0,0,8,8" />
-                                        <Button Classes="small" Tag="=0" Click="AddMoney_Click" Margin="0,0,8,8" />
+                                        <Button Classes="small" Content="= 0" Tag="=0" Click="AddMoney_Click" Margin="0,0,8,8" />
                                     </WrapPanel>
-                                    <TextBlock Classes="hint" Margin="0,4,0,0" Text="{l:T BalanceHint}" />
+                                    <TextBlock Classes="hint" Text="{l:T BalanceHint}" />
                                 </StackPanel>
-                            </Border>
+                            </l:HudCard>
 
-                            <Border Classes="card" Margin="0,14,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="{l:T Accounts}" Classes="h2" />
-                                    <TextBlock Classes="hint" Margin="0,0,0,10" Text="{l:T AccountsHint}" />
-                                    <ItemsControl x:Name="WalletItems">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid ColumnDefinitions="200,230,230,*" Margin="0,0,0,8">
-                                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                                    <DockPanel Grid.Column="1" Margin="0,0,12,0">
-                                                        <TextBlock DockPanel.Dock="Left" Text="$" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                        <TextBox Text="{Binding Dollars, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsOther}"
-                                                                 ToolTip.Tip="{l:T TeamEditedAbove}" />
-                                                    </DockPanel>
-                                                    <DockPanel Grid.Column="2">
-                                                        <TextBlock DockPanel.Dock="Right" Text="kg" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            <l:SectionHead Title="{l:T Accounts}" Sub="{l:T AccountsHint}" Icon="users" Accent="#FFD36B" />
+                            <ItemsControl x:Name="WalletItems">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="420" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <l:HudCard>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}" Classes="cardtitle" Margin="0,0,0,12" />
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{l:T ColDollars}" Classes="eyebrow" Margin="0,0,0,5" />
+                                                        <TextBox Text="{Binding Dollars, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsOther}" ToolTip.Tip="{l:T TeamEditedAbove}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Text="{l:T ColPending}" Classes="eyebrow" Margin="0,0,0,5" />
                                                         <TextBox Text="{Binding PendingKilograms, StringFormat={}{0:N3}, UpdateSourceTrigger=LostFocus}" />
-                                                    </DockPanel>
+                                                    </StackPanel>
                                                 </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
+                                            </StackPanel>
+                                        </l:HudCard>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
-                            <Border Classes="card" Margin="0,14,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="{l:T Stats}" Classes="h2" />
-                                    <TextBlock x:Name="StatsMissing" Classes="hint" IsVisible="False" Text="{l:T StatsMissing}" />
-                                    <ItemsControl x:Name="StatItems">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid ColumnDefinitions="240,230,*" Margin="0,0,0,8">
-                                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                                    <DockPanel Grid.Column="1">
-                                                        <TextBlock DockPanel.Dock="Left" Text="$" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                        <TextBox Text="{Binding Value, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}" />
-                                                    </DockPanel>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Classes="hint" Margin="0,4,0,0" Text="{l:T StatsHint}" />
-                                </StackPanel>
-                            </Border>
+                            <l:SectionHead Title="{l:T Stats}" Sub="{l:T StatsHint}" Icon="trend" Accent="#FFD36B" />
+                            <TextBlock x:Name="StatsMissing" Classes="hint" IsVisible="False" Text="{l:T StatsMissing}" />
+                            <ItemsControl x:Name="StatItems">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="280" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <l:HudCard>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}" Classes="eyebrow" Margin="0,0,0,7" />
+                                                <TextBox Text="{Binding Value, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}" />
+                                            </StackPanel>
+                                        </l:HudCard>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- ===== Tools ===== -->
-                <TabItem Header="{l:T TabTools}">
+                <!-- ===================== Research ===================== -->
+                <TabItem Header="{l:T TabResearch}" l:Ui.Icon="flask" l:Ui.Group="{l:T NavProgress}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <Border Classes="card">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,10">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                            <Button Classes="small" Content="{l:T UnlockAll}" Click="UnlockAllTools_Click" Margin="0,0,8,0" />
-                                            <Button Classes="small" Content="{l:T MaxAll}" Click="MaxAllTools_Click" />
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="flask" Path="MOON://RESEARCH" Title="{l:T TabResearch}" Sub="{l:T SubResearch}" />
+                            <l:HudCard x:Name="ResearchNoneCard" Accent="#FFC24D">
+                                <TextBlock x:Name="ResearchNone" TextWrapping="Wrap" />
+                            </l:HudCard>
+                            <l:HudCard x:Name="ResearchButtons" Accent="#4FD8FF" Strong="True" Padding="22,16">
+                                <DockPanel>
+                                    <l:Ring x:Name="ResearchRing" DockPanel.Dock="Left" Width="76" Height="76" Accent="#4FD8FF" Margin="0,0,20,0" />
+                                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="20,0,0,0">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Classes="small" l:Ui.Icon="undo" Content="{l:T ResearchNone}" Tag="none" Click="ResearchAll_Click" Margin="0,0,8,0" />
+                                            <Button Classes="accent" l:Ui.Icon="check" Content="{l:T ResearchAll}" Tag="all" Click="ResearchAll_Click" />
                                         </StackPanel>
-                                        <TextBlock Text="{l:T Tools}" Classes="h2" Margin="0" VerticalAlignment="Center" />
-                                    </DockPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0" ToolTip.Tip="{l:T DifficultyTip}">
+                                            <TextBlock Text="{l:T Difficulty}" Classes="hint" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ComboBox x:Name="DifficultyBox" Width="160" SelectionChanged="AnyCombo_SelectionChanged" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{l:T ResearchTotal}" Classes="eyebrow" />
+                                        <TextBlock x:Name="ResearchSummary" Classes="figure" Foreground="{StaticResource Neon}" />
+                                        <TextBlock Classes="hint" Margin="0,3,0,0" Text="{l:T ResearchHint}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </l:HudCard>
+                            <ItemsControl x:Name="ResearchItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <l:SectionHead Title="{Binding Title}" Icon="{Binding Icon}" Accent="{Binding Accent}" Count="{Binding Count}">
+                                                <Button Classes="small" Content="{l:T ResearchStage}" Click="ResearchStage_Click" />
+                                            </l:SectionHead>
+                                            <ItemsControl ItemsSource="{Binding Rows}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="310" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <l:HudCard Accent="{Binding Accent}" Strong="{Binding Done}" Padding="14,12">
+                                                            <DockPanel>
+                                                                <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="42" Height="42" Margin="0,0,13,0" VerticalAlignment="Top" />
+                                                                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Done}" Click="Research_Click" VerticalAlignment="Top" Margin="10,2,0,0" />
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Name}" Classes="cardtitle" ToolTip.Tip="{Binding Name}" />
+                                                                    <TextBlock Text="{Binding Info}" Classes="hint" Margin="0,2,0,0" />
+                                                                    <DockPanel Margin="0,7,0,0" IsVisible="{Binding Waiting}">
+                                                                        <l:Glyph DockPanel.Dock="Left" Icon="lock" Width="12" Height="12" Stroke="{StaticResource Warn}" Margin="0,2,7,0" VerticalAlignment="Top" />
+                                                                        <TextBlock Text="{Binding NeedsText}" FontSize="11.5" Foreground="{StaticResource Warn}" TextWrapping="Wrap" />
+                                                                    </DockPanel>
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </l:HudCard>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
 
-                                    <Grid ColumnDefinitions="230,170,140,*" Margin="0,0,0,6">
-                                        <TextBlock Classes="col" Text="{l:T ColTool}" />
-                                        <TextBlock Classes="col" Grid.Column="1" Text="{l:T ColOwned}" />
-                                        <TextBlock Classes="col" Grid.Column="2" Text="{l:T ColLevel}" />
-                                        <TextBlock Classes="col" Grid.Column="3" Text="{l:T ColNote}" />
-                                    </Grid>
-                                    <ItemsControl x:Name="ToolItems">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,8">
-                                                    <Grid ColumnDefinitions="230,170,140,*">
-                                                        <StackPanel VerticalAlignment="Center" ToolTip.Tip="{Binding ModTip}">
-                                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="180" />
-                                                                <Border Background="{StaticResource Gold}" CornerRadius="4" Padding="5,0,5,1" VerticalAlignment="Center" IsVisible="{Binding IsMod}">
-                                                                    <TextBlock Text="{l:T ModBadge}" Foreground="{StaticResource Bg}" FontSize="10" FontWeight="Bold" />
-                                                                </Border>
-                                                            </StackPanel>
-                                                            <TextBlock Text="{Binding Id}" Classes="hint" FontSize="11" />
-                                                        </StackPanel>
-                                                        <CheckBox Grid.Column="1" IsChecked="{Binding Owned}" IsEnabled="{Binding CanToggle}" VerticalAlignment="Center" />
-                                                        <ComboBox Grid.Column="2" ItemsSource="{Binding LevelOptions}" SelectedItem="{Binding Level}"
-                                                                  IsVisible="{Binding Upgradable}" Width="110" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="3" Text="{Binding OwnedHint}" Classes="hint" VerticalAlignment="Center" />
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Classes="hint" Margin="0,8,0,0" Text="{l:T ToolsHint}" />
+                <!-- ===================== Upgrades ===================== -->
+                <TabItem Header="{l:T TabTree}" l:Ui.Icon="upgrades">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="upgrades" Path="MOON://UPGRADES" Title="{l:T TabTree}" Sub="{l:T SubTree}" />
+                            <l:HudCard Accent="#A684FF" Strong="True" Padding="22,16">
+                                <DockPanel>
+                                    <l:Ring x:Name="TreeRing" DockPanel.Dock="Left" Width="76" Height="76" Accent="#A684FF" Margin="0,0,20,0" />
+                                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="20,0,0,0">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Classes="small" Content="{l:T AllMinus}" Tag="-1" Click="TreeAll_Click" Margin="0,0,8,0" />
+                                            <Button Classes="small" Content="{l:T AllPlus}" Tag="+1" Click="TreeAll_Click" Margin="0,0,8,0" />
+                                            <Button Classes="accent" l:Ui.Icon="upgrades" Content="{l:T TreeMax}" Click="TreeMax_Click" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                            <TextBlock Text="{l:T AllToLevel}" Classes="hint" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ComboBox x:Name="TreeAllLevel" Width="70" Margin="0,0,8,0" />
+                                            <Button Classes="small" Content="{l:T Apply}" Click="TreeSetAll_Click" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{l:T TreeTotal}" Classes="eyebrow" />
+                                        <TextBlock x:Name="TreeSummary" Classes="figure" Foreground="{StaticResource Accent}" />
+                                        <TextBlock Classes="hint" Margin="0,3,0,0" Text="{l:T TreeHint}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </l:HudCard>
+                            <ItemsControl x:Name="NodeItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <l:SectionHead Title="{Binding Title}" Icon="{Binding Icon}" Accent="{Binding Accent}" Count="{Binding Count}" />
+                                            <ItemsControl ItemsSource="{Binding Rows}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="310" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <l:HudCard Accent="{Binding Accent}" Padding="14,12">
+                                                            <DockPanel>
+                                                                <DockPanel DockPanel.Dock="Bottom" Margin="0,11,0,0">
+                                                                    <Button DockPanel.Dock="Left" Classes="step" Content="−" Tag="-1" Click="NodeStep_Click" />
+                                                                    <Button DockPanel.Dock="Right" Classes="step" Content="+" Tag="+1" Click="NodeStep_Click" />
+                                                                    <l:LevelBar Value="{Binding Level}" Maximum="{Binding Max}" Accent="{Binding Accent}" Margin="10,0" />
+                                                                </DockPanel>
+                                                                <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="42" Height="42" Margin="0,0,13,0" VerticalAlignment="Top" />
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding LevelText}" FontSize="11.5" Foreground="{Binding Accent, Converter={StaticResource Hex}}" Margin="10,2,0,0" VerticalAlignment="Top" />
+                                                                <StackPanel>
+                                                                    <StackPanel Orientation="Horizontal" ToolTip.Tip="{Binding ModTip}">
+                                                                        <TextBlock Text="{Binding Name}" Classes="cardtitle" />
+                                                                        <l:Chip Text="{l:T ModBadge}" Accent="#FFD36B" Margin="8,0,0,0" IsVisible="{Binding IsMod}" />
+                                                                    </StackPanel>
+                                                                    <TextBlock Text="{Binding Info}" Classes="hint" Margin="0,2,0,0" MaxHeight="50" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Info}" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </l:HudCard>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ===================== Tools ===================== -->
+                <TabItem Header="{l:T TabTools}" l:Ui.Icon="brush">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="brush" Path="MOON://TOOLS" Title="{l:T TabTools}" Sub="{l:T SubTools}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Classes="small" l:Ui.Icon="unlock" Content="{l:T UnlockAll}" Click="UnlockAllTools_Click" Margin="0,0,8,0" />
+                                    <Button Classes="accent" l:Ui.Icon="upgrades" Content="{l:T MaxAll}" Click="MaxAllTools_Click" />
                                 </StackPanel>
-                            </Border>
+                            </l:PageHead>
 
-                            <Border Classes="card" Margin="0,14,0,0">
+                            <l:HudCard Accent="#A684FF" Strong="True" Padding="20,16">
                                 <StackPanel>
-                                    <TextBlock Text="{l:T Loadout}" Classes="h2" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                                        <TextBlock Text="{l:T EquippedTool}" VerticalAlignment="Center" Width="200" />
-                                        <ComboBox x:Name="EquippedBox" Width="230" SelectionChanged="AnyCombo_SelectionChanged">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding Name}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                                        <TextBlock Text="{l:T ActiveSlot}" VerticalAlignment="Center" Width="200" />
-                                        <ComboBox x:Name="SelectedSlotBox" Width="230" SelectionChanged="AnyCombo_SelectionChanged" />
-                                    </StackPanel>
+                                    <DockPanel Margin="0,0,0,14">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <TextBlock Text="{l:T EquippedTool}" Classes="hint" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ComboBox x:Name="EquippedBox" Width="170" SelectionChanged="AnyCombo_SelectionChanged" Margin="0,0,18,0"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                            <TextBlock Text="{l:T ActiveSlot}" Classes="hint" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ComboBox x:Name="SelectedSlotBox" Width="110" SelectionChanged="AnyCombo_SelectionChanged" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal"><l:Glyph Icon="grid" Width="18" Height="18" Stroke="{StaticResource Accent}" Margin="0,0,10,0" /><TextBlock Text="{l:T Loadout}" Classes="cardtitle" VerticalAlignment="Center" /></StackPanel>
+                                    </DockPanel>
                                     <ItemsControl x:Name="HotbarItems">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="160" Gap="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="{StaticResource Panel2}" CornerRadius="10" Padding="10" Margin="0,0,10,10" Width="200">
+                                                <Border Background="{StaticResource Field}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,8">
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Label}" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,6" />
-                                                        <ComboBox ItemsSource="{Binding $parent[Window].ToolChoices}"
-                                                                  SelectedItem="{Binding Tool, Converter={StaticResource ChoiceConverter}}">
-                                                            <ComboBox.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <TextBlock Text="{Binding Name}" />
-                                                                </DataTemplate>
-                                                            </ComboBox.ItemTemplate>
+                                                        <TextBlock Text="{Binding Number}" FontFamily="{StaticResource DisplayFont}" FontSize="17" Foreground="{StaticResource Accent}" Margin="2,0,0,5" />
+                                                        <ComboBox ItemsSource="{Binding $parent[Window].ToolChoices}" SelectedItem="{Binding Tool, Converter={StaticResource ChoiceConverter}}">
+                                                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
                                                         </ComboBox>
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Classes="hint" Text="{l:T HotbarHint}" />
+                                    <TextBlock Classes="hint" Margin="0,11,0,0" Text="{l:T HotbarHint}" />
                                 </StackPanel>
-                            </Border>
+                            </l:HudCard>
+
+                            <ItemsControl x:Name="ToolItems">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <l:SectionHead Title="{Binding Title}" Icon="{Binding Icon}" Accent="{Binding Accent}" Count="{Binding Count}" />
+                                            <ItemsControl ItemsSource="{Binding Rows}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="290" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <l:HudCard Accent="{Binding Accent}" Padding="14,12">
+                                                            <StackPanel>
+                                                                <DockPanel>
+                                                                    <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="42" Height="42" Margin="0,0,13,0" />
+                                                                    <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Owned}" IsEnabled="{Binding CanToggle}" Margin="10,0,0,0" />
+                                                                    <StackPanel VerticalAlignment="Center" ToolTip.Tip="{Binding ModTip}">
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <TextBlock Text="{Binding Name}" Classes="cardtitle" />
+                                                                            <l:Chip Text="{l:T ModBadge}" Accent="#FFD36B" Margin="8,0,0,0" IsVisible="{Binding IsMod}" />
+                                                                        </StackPanel>
+                                                                        <TextBlock Text="{Binding StateText}" Classes="hint" />
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                                <DockPanel Margin="0,11,0,0" IsVisible="{Binding ShowLevel}">
+                                                                    <TextBlock DockPanel.Dock="Left" Text="{l:T ToolContainer}" Classes="hint" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Level}" FontFamily="{StaticResource DisplayFont}" FontSize="16" VerticalAlignment="Center" Margin="12,0,2,0" Foreground="{Binding Accent, Converter={StaticResource Hex}}" />
+                                                                    <l:LevelBar Value="{Binding Level}" Maximum="{Binding Max}" Minimum="{Binding Min}" Accent="{Binding Accent}" />
+                                                                </DockPanel>
+                                                            </StackPanel>
+                                                        </l:HudCard>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="hint" Margin="2,16,0,0" Text="{l:T ToolsHint}" />
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- ===== Upgrade tree ===== -->
-                <TabItem Header="{l:T TabTree}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <Button Classes="small" Content="{l:T AllMinus}" Tag="-1" Click="TreeAll_Click" Margin="0,0,8,0" />
-                                    <Button Classes="small" Content="{l:T AllPlus}" Tag="+1" Click="TreeAll_Click" Margin="0,0,16,0" />
-                                    <TextBlock Text="{l:T AllToLevel}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <ComboBox x:Name="TreeAllLevel" Width="80" Margin="0,0,8,0" />
-                                    <Button Classes="small" Content="{l:T Apply}" Click="TreeSetAll_Click" />
-                                </StackPanel>
-                                <TextBlock Classes="hint" VerticalAlignment="Center" Margin="0,0,16,0" Text="{l:T TreeHint}" />
-                            </DockPanel>
-                        </Border>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="NodeItems">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Classes="card" Padding="14,12" Margin="0,0,12,12" Width="300">
-                                            <DockPanel>
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Classes="step" Content="−" Tag="-1" Click="NodeStep_Click" />
-                                                    <TextBlock Text="{Binding Level}" Width="34" TextAlignment="Center" VerticalAlignment="Center"
-                                                               FontSize="18" FontWeight="Bold" Foreground="{StaticResource Gold}" />
-                                                    <Button Classes="step" Content="+" Tag="+1" Click="NodeStep_Click" />
-                                                </StackPanel>
-                                                <StackPanel ToolTip.Tip="{Binding ModTip}">
-                                                    <Panel HorizontalAlignment="Left">
-                                                        <TextBlock Text="{Binding Category}" Foreground="{StaticResource Accent}" FontSize="11" FontWeight="SemiBold" />
-                                                        <!-- mod nodes: the tag replaces the category line -->
-                                                        <Border Background="{StaticResource Gold}" CornerRadius="4" Padding="5,0,5,1" VerticalAlignment="Center" IsVisible="{Binding IsMod}" Margin="0,0,0,1">
-                                                            <TextBlock Text="{l:T ModBadge}" Foreground="{StaticResource Bg}" FontSize="10" FontWeight="Bold" />
-                                                        </Border>
-                                                    </Panel>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
-                                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                                        <TextBlock Text="{Binding Id}" Classes="hint" FontSize="11" />
-                                                        <TextBlock Text="·" Classes="hint" FontSize="11" />
-                                                        <TextBlock Text="{Binding LevelText}" Classes="hint" FontSize="11" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
-                </TabItem>
-
-                <!-- ===== Vehicles ===== -->
-                <TabItem Header="{l:T TabVehicles}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" x:Name="VehiclesMaxAllButton" Classes="small"
-                                        Content="{l:T VehiclesMaxAll}" Click="VehiclesMaxAll_Click" VerticalAlignment="Center" />
-                                <TextBlock Classes="hint" VerticalAlignment="Center" Margin="0,0,16,0" Text="{l:T VehiclesHint}" />
-                            </DockPanel>
-                        </Border>
-                        <TextBlock x:Name="VehiclesNone" DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,0" IsVisible="False"
-                                   Text="{l:T VehiclesNone}" />
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <!-- ===================== Vehicles ===================== -->
+                <TabItem Header="{l:T TabVehicles}" l:Ui.Icon="truck" l:Ui.Group="{l:T NavBase}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="truck" Path="MOON://VEHICLES" Title="{l:T TabVehicles}" Sub="{l:T SubVehicles}">
+                                <Button x:Name="VehiclesMaxAllButton" Classes="accent" l:Ui.Icon="upgrades" Content="{l:T VehiclesMaxAll}" Click="VehiclesMaxAll_Click" />
+                            </l:PageHead>
+                            <TextBlock x:Name="VehiclesNone" Classes="hint" FontSize="13" Margin="2,0,0,0" IsVisible="False" Text="{l:T VehiclesNone}" />
                             <ItemsControl x:Name="VehicleItems">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="400" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Classes="card" Padding="14,12" Margin="0,0,12,12" Width="360">
-                                            <StackPanel>
-                                                <DockPanel Margin="0,0,0,8">
-                                                    <Button DockPanel.Dock="Right" Classes="small" Content="{l:T VehicleMax}"
-                                                            Click="VehicleMax_Click" VerticalAlignment="Center" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Subtitle}" Classes="hint" FontSize="11" />
+                                        <l:HudCard Accent="{Binding Accent}">
+                                            <DockPanel LastChildFill="False">
+                                                <DockPanel DockPanel.Dock="Top">
+                                                    <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="48" Height="48" Margin="0,0,14,0" />
+                                                    <Button DockPanel.Dock="Right" Classes="small" l:Ui.Icon="upgrades" Content="{l:T VehicleMax}" Click="VehicleMax_Click" VerticalAlignment="Center"
+                                                            IsVisible="{Binding HasUpgrades}" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" Classes="cardtitle" FontSize="16" />
+                                                        <TextBlock Text="{Binding Subtitle}" Classes="hint" />
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <ItemsControl ItemsSource="{Binding Upgrades}">
+                                                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource LineSoft}" Margin="0,14,0,8" />
+                                                <TextBlock DockPanel.Dock="Top" Text="{l:T VehicleNoUpgradesLong}" Classes="hint" Margin="0,6" IsVisible="{Binding NoUpgrades}" />
+                                                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Available}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,5">
-                                                                <DockPanel>
-                                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
-                                                                                IsEnabled="{Binding Available}">
-                                                                        <Button Classes="step" Content="−" Tag="-1" Click="VehicleStep_Click" />
-                                                                        <TextBlock Text="{Binding LevelText}" Width="50" TextAlignment="Center" VerticalAlignment="Center"
-                                                                                   FontSize="14" FontWeight="Bold" Foreground="{StaticResource Gold}" />
-                                                                        <Button Classes="step" Content="+" Tag="+1" Click="VehicleStep_Click" />
-                                                                    </StackPanel>
-                                                                    <StackPanel VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding Name}" />
-                                                                        <TextBlock Text="{Binding Note}" Classes="hint" FontSize="11"
-                                                                                   IsVisible="{Binding !Available}" />
-                                                                    </StackPanel>
-                                                                </DockPanel>
-                                                            </Border>
+                                                            <Grid Height="30" Background="Transparent" ToolTip.Tip="{Binding Info}">
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="142" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /></Grid.ColumnDefinitions>
+                                                                <l:Glyph Icon="{Binding Icon}" Stroke="{StaticResource Faint}" HorizontalAlignment="Left" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                <Button Grid.Column="2" Classes="step" Content="−" Tag="-1" Click="VehicleStep_Click" />
+                                                                <l:LevelBar Grid.Column="3" Value="{Binding Level}" Maximum="{Binding Max}" Accent="#4FD8FF" Margin="9,0" ToolTip.Tip="{Binding LevelText}" />
+                                                                <Button Grid.Column="4" Classes="step" Content="+" Tag="+1" Click="VehicleStep_Click" />
+                                                            </Grid>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-                                                    <CheckBox IsChecked="{Binding Delete}" Foreground="{StaticResource Bad}"
-                                                              Content="{l:T VehicleDelete}" ToolTip.Tip="{l:T VehicleDeleteTip}" />
-                                                </Border>
-                                            </StackPanel>
-                                        </Border>
+                                                <StackPanel DockPanel.Dock="Bottom">
+                                                    <Border Height="1" Background="{StaticResource LineSoft}" Margin="0,8,0,11" />
+                                                    <CheckBox IsChecked="{Binding Delete}" Foreground="{StaticResource Muted}" Content="{l:T VehicleDelete}" ToolTip.Tip="{l:T VehicleDeleteTip}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </l:HudCard>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
-                <!-- ===== World objects ===== -->
-                <TabItem Header="{l:T TabWorld}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
+                <!-- ===================== Placed objects ===================== -->
+                <TabItem Header="{l:T TabWorld}" l:Ui.Icon="layers">
+                    <DockPanel Margin="32,24,32,24">
+                        <l:PageHead DockPanel.Dock="Top" Icon="layers" Path="MOON://OBJECTS" Title="{l:T TabWorld}" Sub="{l:T SubWorld}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Classes="small" l:Ui.Icon="undo" Content="{l:T ObjectsUnmarkAll}" Tag="unmark" Click="ObjectBulk_Click" Margin="0,0,8,0" />
+                                <Button Classes="small" l:Ui.Icon="trash" Content="{l:T ObjectsMarkShown}" Tag="mark" Click="ObjectBulk_Click" />
+                            </StackPanel>
+                        </l:PageHead>
+                        <ListBox x:Name="ObjectFilter" DockPanel.Dock="Top" Classes="chips" Margin="0,0,0,6" SelectionChanged="ObjectFilter_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <l:Glyph Icon="{Binding Icon}" Width="15" Height="15" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Count}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource Neon}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <l:HudCard Padding="6,4">
                             <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{l:T Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <ComboBox x:Name="ObjectFilter" Width="190" Margin="0,0,16,0" SelectionChanged="ObjectFilter_SelectionChanged">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Name}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Button Classes="small" Content="{l:T ObjectsMarkShown}" Tag="mark" Click="ObjectBulk_Click" Margin="0,0,8,0" />
-                                    <Button Classes="small" Content="{l:T ObjectsUnmarkAll}" Tag="unmark" Click="ObjectBulk_Click" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,16,0">
-                                    <TextBlock Classes="hint" Text="{l:T ObjectsHint}" />
-                                    <TextBlock x:Name="ObjectSummary" Classes="hint" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                        <Border Classes="card" Padding="14,10">
-                            <DockPanel>
-                                <Grid DockPanel.Dock="Top" ColumnDefinitions="90,200,80,240,*" Margin="0,0,14,8">
-                                    <TextBlock Classes="col" Text="{l:T ColRemove}" />
-                                    <TextBlock Classes="col" Grid.Column="1" Text="{l:T ColType}" />
-                                    <TextBlock Classes="col" Grid.Column="2" Text="ID" />
-                                    <TextBlock Classes="col" Grid.Column="3" Text="{l:T ColPosition}" />
-                                    <TextBlock Classes="col" Grid.Column="4" Text="{l:T ColObjectNote}" />
+                                <TextBlock x:Name="ObjectSummary" DockPanel.Dock="Bottom" Classes="hint" Margin="10,8" />
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="100,240,80,220,*" Margin="10,9,24,9">
+                                    <TextBlock Text="{l:T ColRemove}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="1" Text="{l:T ColType}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="2" Text="ID" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="3" Text="{l:T ColPosition}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="4" Text="{l:T ColObjectNote}" Classes="eyebrow" />
                                 </Grid>
+                                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Line}" />
                                 <ListBox x:Name="ObjectItems" Classes="plain">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,3">
-                                                <Grid ColumnDefinitions="90,200,80,240,*" Margin="0,0,14,0">
-                                                    <CheckBox IsChecked="{Binding Delete}" IsEnabled="{Binding CanDelete}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                                    <TextBlock Grid.Column="2" Text="{Binding Id}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="3" Text="{Binding Position}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="4" Text="{Binding Note}" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                </Grid>
-                                            </Border>
+                                            <Grid ColumnDefinitions="100,240,80,220,*" Height="38" Margin="10,0,24,0">
+                                                <CheckBox IsChecked="{Binding Delete}" IsEnabled="{Binding CanDelete}" />
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal"><l:Glyph Icon="{Binding Icon}" Stroke="{StaticResource Neon}" Width="17" Height="17" Margin="0,0,11,0" /><TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" /></StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding Id}" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Position}" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="12" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Note}" Classes="hint" VerticalAlignment="Center" />
+                                            </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                             </DockPanel>
-                        </Border>
+                        </l:HudCard>
                     </DockPanel>
                 </TabItem>
 
-                <!-- ===== Storage ===== -->
-                <TabItem Header="{l:T TabStorage}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <TextBlock Text="{l:T Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <ComboBox x:Name="CanisterFilter" Width="170" Margin="0,0,16,0" SelectionChanged="CanisterFilter_SelectionChanged">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Name}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Button Classes="small" Content="{l:T FillFiltered}" Tag="fill" Click="CanisterBulk_Click" Margin="0,0,8,0" />
-                                    <Button Classes="small" Content="{l:T EmptyFiltered}" Tag="empty" Click="CanisterBulk_Click" />
-                                </StackPanel>
-                                <TextBlock x:Name="CanisterSummary" Classes="hint" VerticalAlignment="Center" Margin="0,0,16,0" />
-                            </DockPanel>
-                        </Border>
-                        <Border Classes="card" Padding="14,10">
-                            <DockPanel>
-                                <Grid DockPanel.Dock="Top" ColumnDefinitions="150,*,170,140,100" Margin="0,0,14,8">
-                                    <TextBlock Classes="col" Text="{l:T ColType}" />
-                                    <TextBlock Classes="col" Grid.Column="1" Text="{l:T ColKey}" />
-                                    <TextBlock Classes="col" Grid.Column="2" Text="{l:T ColAmount}" />
-                                    <TextBlock Classes="col" Grid.Column="3" Text="{l:T ColCapacity}" TextAlignment="Right" />
-                                    <TextBlock Classes="col" Grid.Column="4" Text="{l:T ColFill}" TextAlignment="Right" />
-                                </Grid>
-                                <!-- ListBox for virtualization: big bases have over a thousand entries -->
-                                <ListBox x:Name="CanisterItems" Classes="plain">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,5">
-                                                    <Grid ColumnDefinitions="150,*,170,140,100" Margin="0,0,14,0">
-                                                        <TextBlock Text="{Binding Kind}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                                        <TextBlock Grid.Column="1" Text="{Binding Key}" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
-                                                        <TextBox Grid.Column="2" Text="{Binding Amount, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}" Width="150" HorizontalAlignment="Left" />
-                                                        <TextBlock Grid.Column="3" Text="{Binding Capacity, StringFormat={}{0:N0}}" VerticalAlignment="Center" TextAlignment="Right" />
-                                                        <TextBlock Grid.Column="4" Text="{Binding Fill}" VerticalAlignment="Center" TextAlignment="Right" Foreground="{StaticResource Gold}" />
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                </ListBox>
-                            </DockPanel>
-                        </Border>
-                    </DockPanel>
-                </TabItem>
-
-                <!-- ===== Backups ===== -->
-                <TabItem Header="{l:T TabBackups}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <Button Classes="small" Content="{l:T BackupNow}" Click="BackupNow_Click" Margin="0,0,8,0" />
-                                    <Button Classes="small" Content="{l:T RestoreSelected}" Click="RestoreBackup_Click" Margin="0,0,8,0" />
-                                    <Button Classes="small" Content="{l:T OpenBackupFolder}" Click="OpenBackupFolder_Click" />
-                                </StackPanel>
-                                <TextBlock Classes="hint" VerticalAlignment="Center" Margin="0,0,16,0" Text="{l:T BackupHint}" />
-                            </DockPanel>
-                        </Border>
-                        <ListBox x:Name="BackupList">
+                <!-- ===================== Storage ===================== -->
+                <TabItem Header="{l:T TabStorage}" l:Ui.Icon="silo">
+                    <DockPanel Margin="32,24,32,24">
+                        <l:PageHead DockPanel.Dock="Top" Icon="silo" Path="MOON://STORAGE" Title="{l:T TabStorage}" Sub="{l:T SubStorage}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Classes="small" l:Ui.Icon="minus" Content="{l:T EmptyFiltered}" Tag="empty" Click="CanisterBulk_Click" Margin="0,0,8,0" />
+                                <Button Classes="accent" l:Ui.Icon="download" Content="{l:T FillFiltered}" Tag="fill" Click="CanisterBulk_Click" />
+                            </StackPanel>
+                        </l:PageHead>
+                        <ListBox x:Name="CanisterFilter" DockPanel.Dock="Top" Classes="chips" Margin="0,0,0,6" SelectionChanged="CanisterFilter_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Foreground="{StaticResource Muted}" />
-                                        <TextBlock Text="{Binding When}" FontWeight="SemiBold" Width="200" />
-                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}" />
-                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <l:Glyph Icon="{Binding Icon}" Width="15" Height="15" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Count}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource Neon}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <l:HudCard Padding="6,4">
+                            <DockPanel>
+                                <TextBlock x:Name="CanisterSummary" DockPanel.Dock="Bottom" Classes="hint" Margin="10,8" />
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,130,140,110,180" Margin="10,9,24,9">
+                                    <TextBlock Text="{l:T ColType}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="1" Text="{l:T ColKind}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="2" Text="{l:T ColAmount}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="3" Text="{l:T ColCapacity}" Classes="eyebrow" />
+                                    <TextBlock Grid.Column="4" Text="{l:T ColFill}" Classes="eyebrow" />
+                                </Grid>
+                                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Line}" />
+                                <ListBox x:Name="CanisterItems" Classes="plain">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid ColumnDefinitions="*,130,140,110,180" Height="40" Margin="10,0,24,0">
+                                                <StackPanel Orientation="Horizontal" ToolTip.Tip="{Binding Key}" Background="Transparent"><l:Glyph Icon="{Binding Icon}" Stroke="{StaticResource Neon}" Width="17" Height="17" Margin="0,0,11,0" /><TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold" /></StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Kind}" VerticalAlignment="Center" />
+                                                <TextBox Grid.Column="2" Text="{Binding Amount, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}" Width="120" MinHeight="28" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Capacity, StringFormat={}{0:N0}}" VerticalAlignment="Center" />
+                                                <DockPanel Grid.Column="4">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Fill}" Width="52" TextAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" VerticalAlignment="Center" />
+                                                    <ProgressBar Value="{Binding FillShare, Mode=OneWay}" Maximum="1" MinWidth="0" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </l:HudCard>
                     </DockPanel>
                 </TabItem>
 
-                <!-- ===== Advanced ===== -->
-                <TabItem Header="{l:T TabAdvanced}">
+                <!-- ===================== Backups ===================== -->
+                <TabItem x:Name="BackupsTab" Header="{l:T TabBackups}" l:Ui.Icon="backup" l:Ui.Group="{l:T NavSystem}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <Border Classes="card">
-                                <StackPanel>
-                                    <TextBlock Text="{l:T RawData}" Classes="h2" />
-                                    <TextBlock Classes="hint" Margin="0,0,0,12" Text="{l:T RawHint}" />
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="{l:T ExportRaw}" Click="ExportRaw_Click" Margin="0,0,10,0" />
-                                        <Button Content="{l:T ImportRaw}" Click="ImportRaw_Click" />
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="backup" Path="MOON://BACKUPS" Title="{l:T TabBackups}" Sub="{l:T SubBackups}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Classes="small" l:Ui.Icon="folder" Content="{l:T OpenBackupFolder}" Click="OpenBackupFolder_Click" Margin="0,0,8,0" />
+                                    <Button Classes="accent" l:Ui.Icon="plus" Content="{l:T BackupNow}" Click="BackupNow_Click" />
+                                </StackPanel>
+                            </l:PageHead>
+                            <TextBlock x:Name="BackupsNone" Classes="hint" FontSize="13" Margin="2,0,0,0" Text="{l:T BackupsNone}" />
+                            <ItemsControl x:Name="BackupList">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="440" Gap="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <l:HudCard Accent="{Binding Accent}" Padding="16,12">
+                                            <DockPanel>
+                                                <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="42" Height="42" Margin="0,0,14,0" />
+                                                <Button DockPanel.Dock="Right" Classes="small" l:Ui.Icon="backup" Content="{l:T RestoreSelected}" Click="RestoreBackup_Click" VerticalAlignment="Center" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding When}" Classes="cardtitle" FontSize="15" ToolTip.Tip="{Binding Name}" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <l:Chip Text="{Binding Badge}" Accent="{Binding Accent}" />
+                                                        <TextBlock Text="{Binding Size}" Classes="hint" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </l:HudCard>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ===================== Raw data ===================== -->
+                <TabItem Header="{l:T TabAdvanced}" l:Ui.Icon="code">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="32,24,32,36">
+                            <l:PageHead Icon="code" Path="MOON://RAW" Title="{l:T TabAdvanced}" Sub="{l:T SubAdvanced}" />
+                            <l:HudCard Accent="#FFC24D">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,0">
+                                        <Button l:Ui.Icon="download" Content="{l:T ExportRaw}" Click="ExportRaw_Click" Margin="0,0,10,0" />
+                                        <Button l:Ui.Icon="upload" Content="{l:T ImportRaw}" Click="ImportRaw_Click" />
                                     </StackPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Classes="card" Margin="0,14,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="{l:T TechDetails}" Classes="h2" />
-                                    <TextBox x:Name="InfoBox" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace"
-                                             FontSize="12" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" MinHeight="220" />
-                                </StackPanel>
-                            </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{l:T RawData}" Classes="cardtitle" />
+                                        <TextBlock Classes="hint" Margin="0,3,0,0" Text="{l:T RawHint}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </l:HudCard>
+                            <l:SectionHead Title="{l:T TechDetails}" Icon="info" />
+                            <l:HudCard Padding="8">
+                                <TextBox x:Name="InfoBox" IsReadOnly="True" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                         VerticalContentAlignment="Top" MinHeight="240" />
+                            </l:HudCard>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
             </TabControl>
-        </DockPanel>
-    </Grid>
+
+            <!-- ============ sidebar footer: the loaded world ============ -->
+            <Border x:Name="WorldCard" Grid.Row="2" Width="208" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" Padding="14,11" CornerRadius="8" BorderThickness="1" BorderBrush="#4DA684FF">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#30A684FF" Offset="0" /><GradientStop Color="#0C4FD8FF" Offset="1" /></LinearGradientBrush>
+                </Border.Background>
+                <StackPanel>
+                    <TextBlock Text="{l:T OvWorld}" Classes="eyebrow" />
+                    <TextBlock Text="{Binding World}" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Money}" FontSize="12.5" Foreground="{StaticResource Gold}" Margin="0,1,0,7" />
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{Binding StateAccent, Converter={StaticResource Hex}}" VerticalAlignment="Center" Margin="0,1,8,0" />
+                        <TextBlock Text="{Binding State}" FontSize="11.5" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" MaxWidth="160" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ============ status bar ============ -->
+            <Border Grid.Row="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource LineSoft}" BorderThickness="0,1,0,0">
+                <DockPanel Margin="18,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <l:Glyph Icon="folder" Width="13" Height="13" Stroke="{StaticResource Faint}" Margin="20,0,8,0" />
+                        <TextBlock x:Name="HeaderPath" FontSize="11.5" Foreground="{StaticResource Faint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="560" />
+                    </StackPanel>
+                    <Ellipse DockPanel.Dock="Left" x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,9,0" />
+                    <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{l:T Ready}" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

@@ -6,11 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\src\MoonSweeperEditor\Core\Loc.cs" Link="Core\Loc.cs" />
-    <Compile Include="..\..\src\MoonSweeperEditor\Core\MoonContainer.cs" Link="Core\MoonContainer.cs" />
-    <Compile Include="..\..\src\MoonSweeperEditor\Core\SessionData.cs" Link="Core\SessionData.cs" />
-    <Compile Include="..\..\src\MoonSweeperEditor\Core\GameData.cs" Link="Core\GameData.cs" />
-    <Compile Include="..\..\src\MoonSweeperEditor\Core\SaveSlot.cs" Link="Core\SaveSlot.cs" />
-    <Compile Include="..\..\src\MoonSweeperEditor\Core\SaveStore.cs" Link="Core\SaveStore.cs" />
+    <Compile Include="..\..\src\MoonSweeperEditor\Core\*.cs" LinkBase="Core" />
   </ItemGroup>
 </Project>

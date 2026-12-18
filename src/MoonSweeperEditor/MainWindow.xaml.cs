@@ -19,7 +19,12 @@ using MoonSweeperEditor.Core;
 
 namespace MoonSweeperEditor;
 
-public sealed record BackupItem(string Path, string Name, string When, string Size);
+public sealed record BackupItem(string Path, string Name, string When, string Size, bool Complete)
+{
+    public string Badge => Loc.T(Complete ? "BackupFull" : "BackupOld");
+    public string Accent => Complete ? GameArt.Green : GameArt.Gold;
+    public string Icon => Complete ? "backup" : "warning";
+}
 
 public partial class MainWindow : Window
 {
@@ -37,6 +42,10 @@ public partial class MainWindow : Window
     readonly ObservableCollection<HotbarSlotRow> hotbarRows = [];
     readonly ObservableCollection<VehicleRow> vehicleRows = [];
     readonly ObservableCollection<ObjectRow> objectRows = [];
+    readonly ObservableCollection<ResearchRow> researchRows = [];
+    // The same rows in titled groups, as the pages show them.
+    List<SectionVm> toolSections = [], nodeSections = [], researchSections = [];
+    readonly OverviewVm overview = new();
     readonly ICollectionView canisterView, objectView;
 
     SaveSlot? current;
@@ -63,21 +72,27 @@ public partial class MainWindow : Window
 
         WalletItems.ItemsSource = walletRows;
         StatItems.ItemsSource = statRows;
-        ToolItems.ItemsSource = toolRows;
-        NodeItems.ItemsSource = nodeRows;
         HotbarItems.ItemsSource = hotbarRows;
         VehicleItems.ItemsSource = vehicleRows;
+        OverviewPage.DataContext = WorldCard.DataContext = overview;
+        VersionText.Text = "SAVEGAME EDITOR · v" + typeof(App).Assembly.GetName().Version?.ToString(3);
         canisterView = CollectionViewSource.GetDefaultView(canisterRows);
         CanisterGrid.ItemsSource = canisterView;
         CanisterGrid.CellEditEnding += (_, _) => Dispatcher.BeginInvoke(UpdateCanisterSummary, DispatcherPriority.Background);
         objectView = CollectionViewSource.GetDefaultView(objectRows);
         ObjectGrid.ItemsSource = objectView;
-        TreeAllLevel.ItemsSource = Enumerable.Range(0, GameData.MaxTreeLevel + 1).ToList();
+        TreeAllLevel.ItemsSource = Enumerable.Range(0, GameData.Nodes.Max(n => n.Max) + 1).ToList();
         TreeAllLevel.SelectedItem = 5;
 
         Row.AnyChanged += MarkDirty;
-        Row.AnyChanged += () => { if (!loading) UpdateObjectSummary(); };
-        SourceInitialized += (_, _) => UseDarkTitleBar();
+        Row.AnyChanged += () => { if (!loading) { UpdateObjectSummary(); QueueOverview(); } };
+        CanisterGrid.CellEditEnding += (_, _) => QueueOverview();
+        StateChanged += (_, _) => WindowFrame.BorderThickness = new Thickness(WindowState == WindowState.Maximized ? 0 : 1);
+        SourceInitialized += (_, _) =>
+        {
+            UseDarkTitleBar();
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowHook);
+        };
         Loaded += (_, _) =>
         {
             ApplyLanguageVisuals();
@@ -125,9 +140,9 @@ public partial class MainWindow : Window
             if (hadBalance && current?.CanEdit == true) BalanceBox.Text = balance.ToString("N2", Culture);
 
             // Rebuilding the item containers re-creates their bindings with the new culture and texts.
-            foreach (var rows in new IEnumerable<Row>[] { walletRows, statRows, toolRows, nodeRows, canisterRows, hotbarRows, vehicleRows, vehicleRows.SelectMany(v => v.Upgrades), objectRows })
+            foreach (var rows in new IEnumerable<Row>[] { walletRows, statRows, toolRows, nodeRows, canisterRows, hotbarRows, vehicleRows, vehicleRows.SelectMany(v => v.Upgrades), objectRows, researchRows, toolSections, nodeSections, researchSections })
                 foreach (var row in rows) row.RaiseAll();
-            foreach (var items in new ItemsControl[] { WalletItems, StatItems, ToolItems, NodeItems, VehicleItems, HotbarItems, CanisterGrid, ObjectGrid, SlotList })
+            foreach (var items in new ItemsControl[] { WalletItems, StatItems, ToolItems, NodeItems, ResearchItems, VehicleItems, HotbarItems, CanisterGrid, ObjectGrid, SlotList })
             {
                 var selected = (items as Selector)?.SelectedItem;
                 IEnumerable? source = items.ItemsSource;
@@ -148,7 +163,13 @@ public partial class MainWindow : Window
             }
 
             ShowHeader(current);
-            if (current?.Data is { } data) InfoBox.Text = BuildInfo(current, data);
+            UpdateOverview();
+            if (current?.Data is { } data)
+            {
+                InfoBox.Text = BuildInfo(current, data);
+                VehiclesNone.Text = Loc.T(data.VehiclesUnread ? "VehiclesUnread" : "VehiclesNone");
+            }
+            FillDifficulty((DifficultyBox.SelectedItem as DifficultyChoice)?.Level);
             RefreshBackups();
             UpdateCanisterSummary();
             ApplyLanguageVisuals();
@@ -220,11 +241,7 @@ public partial class MainWindow : Window
 
     void ShowHeader(SaveSlot? slot)
     {
-        HeaderTitle.Text = slot?.Title ?? Loc.T("NoSlot");
         HeaderPath.Text = App.ShowPath(slot?.SessionPath ?? slot?.SlotDir);
-        HeaderPlayTime.Text = slot?.PlayTimeText ?? "–";
-        HeaderRegions.Text = slot?.RegionsText ?? "–";
-        HeaderLastPlayed.Text = slot?.LastPlayedText ?? "–";
     }
 
     void ShowSlot(SaveSlot? slot)
@@ -235,30 +252,41 @@ public partial class MainWindow : Window
         {
             current = slot;
             walletRows.Clear(); statRows.Clear(); toolRows.Clear(); nodeRows.Clear();
-            canisterRows.Clear(); hotbarRows.Clear(); vehicleRows.Clear(); objectRows.Clear(); ToolChoices.Clear();
+            canisterRows.Clear(); hotbarRows.Clear(); vehicleRows.Clear(); objectRows.Clear(); researchRows.Clear(); ToolChoices.Clear();
+            toolSections = nodeSections = researchSections = [];
+            ShowSections();
             BalanceBox.Text = ""; BalanceError.Text = ""; InfoBox.Text = "";
             BackupList.ItemsSource = null;
             dirty = false;
             ShowHeader(slot);
+            UpdateOverview();
 
             if (slot is null) { Tabs.IsEnabled = false; return; }
             RefreshBackups();
 
             if (!slot.CanEdit || slot.Data is not { } data)
             {
-                Tabs.IsEnabled = false;
-                SetStatus(Loc.T("CannotEdit", slot.Error ?? ""), StatusKind.Error);
+                // Backups stay reachable: a broken save is exactly when they are needed.
+                bool hasBackups = store.ListBackups(slot).Count > 0;
+                EnableTabs(false);
+                Tabs.IsEnabled = hasBackups;
+                if (hasBackups) Tabs.SelectedItem = BackupsTab;
+                SetStatus(Loc.T(hasBackups ? "OnlyBackups" : "CannotEdit", slot.Error ?? ""), StatusKind.Error);
                 return;
             }
 
             FillMoney(data);
             FillTools(data);
             FillTree(data);
+            FillResearch(data);
             FillVehicles(data);
             FillObjects(data);
             FillCanisters(data);
             InfoBox.Text = BuildInfo(slot, data);
+            ShowSections();
+            UpdateOverview();
 
+            EnableTabs(true);
             Tabs.IsEnabled = true;
             SetStatus(Loc.T("SlotLoaded", slot.Title), StatusKind.Neutral);
         }
@@ -267,6 +295,11 @@ public partial class MainWindow : Window
             loading = wasLoading;
             UpdateButtons();
         }
+    }
+
+    void EnableTabs(bool all)
+    {
+        foreach (var tab in Tabs.Items.OfType<TabItem>()) tab.IsEnabled = all || tab == BackupsTab;
     }
 
     static T? Pick<T>(List<T> list, Func<T, string> owner) where T : class =>
@@ -286,7 +319,7 @@ public partial class MainWindow : Window
         var levels = Pick(data.ToolLevels, l => l.Owner);
         var bar = Pick(data.Hotbars, h => h.Owner);
 
-        var known = GameData.Tools.ToList();
+        var known = GameData.Tools.Where(t => data.IsModern || !t.IsNew).ToList();
         var extraIds = (inv?.Tools.Select(t => t.Id) ?? [])
             .Concat(levels?.Levels.Select(l => l.Id) ?? [])
             .Where(id => known.All(k => k.Id != id)).Distinct();
@@ -301,6 +334,7 @@ public partial class MainWindow : Window
             row.InitState(t.AlwaysOwned || inInventory, entry?.Level ?? 1);
             toolRows.Add(row);
         }
+        toolSections = SectionVm.Group(toolRows, GameArt.ToolSections, r => GameArt.ToolSection(r.Id), r => (r.Owned ? 1 : 0, 1));
 
         ToolChoices.Add(new Choice(""));
         foreach (var r in toolRows) ToolChoices.Add(new Choice(r.Id));
@@ -322,9 +356,9 @@ public partial class MainWindow : Window
     void FillTree(SessionData data)
     {
         var tree = Pick(data.Trees, t => t.Owner);
-        var known = GameData.Nodes.ToList();
-        foreach (var n in tree?.Nodes ?? [])
-            if (known.All(k => k.Id != n.Id)) known.Add(new NodeInfo(n.Id, "CatMod", n.Id, n.Id));
+        var known = GameData.Nodes.Where(n => data.IsModern || !n.IsNew).ToList();
+        foreach (var n in (tree?.Nodes ?? []).Where(n => !ResearchState.IsResearchNode(n.Id))) // research has its own tab
+            if (known.All(k => k.Id != n.Id)) known.Add(new NodeInfo(n.Id, "CatMod", n.Id, n.Id, GameData.NodeMax(n.Id)));
 
         foreach (var n in known)
         {
@@ -332,13 +366,99 @@ public partial class MainWindow : Window
             row.InitLevel(tree?.Nodes.FirstOrDefault(x => x.Id == n.Id)?.Level ?? 0);
             nodeRows.Add(row);
         }
+        nodeSections = SectionVm.Group(nodeRows, GameArt.NodeSections, r => r.IsMod ? "CatMod" : r.CategoryKey, r => r.IsMod ? (0, 0) : (Math.Min(r.Level, r.Max), r.Max));
+    }
+
+    void FillResearch(SessionData data)
+    {
+        bool usable = data.Research is { Enabled: true };
+        if (usable)
+            foreach (var p in GameData.Research) researchRows.Add(new ResearchRow(p, data.Research!.IsDone(p.Id)));
+        foreach (var r in researchRows) r.All = researchRows;
+        researchSections = SectionVm.Group(researchRows, GameArt.ResearchSections, r => r.MaterialKey, r => (r.Done ? 1 : 0, 1));
+        ResearchNone.Text = usable ? "" : Loc.T(data.IsModern ? "ResearchOpen" : "ResearchOld");
+        ResearchNoneCard.Visibility = usable ? Visibility.Collapsed : Visibility.Visible;
+        ResearchButtons.Visibility = usable ? Visibility.Visible : Visibility.Collapsed;
+        QuickResearch.IsEnabled = usable;
+        FillDifficulty(usable ? data.Difficulty : null);
+    }
+
+    void FillDifficulty(byte? level)
+    {
+        DifficultyBox.ItemsSource = level is null ? null : new byte[] { 1, 0, 2 }.Select(l => new DifficultyChoice(l)).ToList();
+        DifficultyBox.SelectedItem = level is { } l ? new DifficultyChoice(l) : null;
+        DifficultyBox.IsEnabled = level is not null;
+    }
+
+    // ---------------------------------------------------------------- overview
+
+    /// <summary>Puts the groups on their pages.</summary>
+    void ShowSections()
+    {
+        ToolItems.ItemsSource = toolSections;
+        NodeItems.ItemsSource = nodeSections;
+        ResearchItems.ItemsSource = researchSections;
+    }
+
+    bool overviewQueued;
+
+    /// <summary>Bulk edits change many rows at once; the key figures are recalculated once afterwards.</summary>
+    void QueueOverview()
+    {
+        if (overviewQueued) return;
+        overviewQueued = true;
+        Dispatcher.BeginInvoke(() => { overviewQueued = false; UpdateOverview(); }, DispatcherPriority.Background);
+    }
+
+    void UpdateOverview()
+    {
+        var o = overview;
+        var data = current?.Data;
+        o.World = current?.Title ?? Loc.T("NoSlot");
+        o.Badge = current?.Badge ?? "–";
+        o.BadgeAccent = current?.BadgeAccent ?? GameArt.Grey;
+        o.Difficulty = (DifficultyBox.SelectedItem as DifficultyChoice)?.Name ?? "";
+        o.LastPlayed = Loc.T("OvLastPlayed", current?.LastPlayedText ?? "–");
+        o.PlayTime = current?.PlayTimeText ?? "–";
+        o.Money = current?.CanEdit == true && TryGetBalance(out decimal balance, out _) ? Format.Money(balance) : current?.BalanceText ?? "–";
+        o.Cleaned = current?.Cleaned ?? 0;
+        // Rounded down, so that 100 % really means finished.
+        o.CleanedText = data is { RegionTotal: > 0 } ? (Math.Floor(o.Cleaned * 10000) / 10000).ToString("P2", Culture) : "–";
+        o.Regions = data is { RegionTotal: > 0 } ? Loc.T("OvRegions", current!.RegionsText, data.RegionTotal.ToString("N0", Culture)) : "";
+
+        static double Share(int done, int of) => of == 0 ? 0 : (double)done / of;
+        int researched = researchRows.Count(r => r.Done);
+        o.Research = Share(researched, researchRows.Count);
+        o.ResearchText = researchRows.Count == 0 ? "–" : $"{researched} / {researchRows.Count}";
+        var nodes = nodeRows.Where(n => !n.IsMod).ToList();
+        int level = nodes.Sum(n => Math.Min(n.Level, n.Max)), levels = nodes.Sum(n => n.Max);
+        o.Upgrades = Share(level, levels);
+        o.UpgradesText = levels == 0 ? "–" : $"{level} / {levels}";
+        var tools = toolRows.Where(t => !t.IsMod).ToList();
+        o.Tools = Share(tools.Count(t => t.Owned), tools.Count);
+        o.ToolsText = tools.Count == 0 ? "–" : $"{tools.Count(t => t.Owned)} / {tools.Count}";
+        o.Vehicles = data is null ? "–" : vehicleRows.Count(v => !v.Delete).ToString("N0", Culture);
+        o.Objects = data is null ? "–" : objectRows.Count(r => !r.Delete).ToString("N0", Culture);
+        o.Launched = statRows.Count > 0 ? statRows[^1].Value.ToString("N0", Culture) + " kg" : "–";
+        o.Storage = data is null ? "–" : canisterRows.Sum(c => c.Amount).ToString("N0", Culture) + " kg";
+        o.StorageHint = data is null ? "" : Loc.T("OvStorageHint", canisterRows.Sum(c => c.Capacity).ToString("N0", Culture));
+        o.State = current is null ? "–" : Loc.T(dirty ? "Unsaved" : "OvAllSaved");
+        o.StateAccent = current is null ? GameArt.Grey : dirty ? GameArt.Gold : GameArt.Green;
+        o.RaiseAll();
+
+        ResearchRing.Fraction = o.Research;
+        ResearchSummary.Text = researchRows.Count == 0 ? "" : Loc.T("ResearchSummary", researched, researchRows.Count);
+        TreeRing.Fraction = o.Upgrades;
+        TreeSummary.Text = o.UpgradesText;
+        foreach (var s in toolSections.Concat(nodeSections).Concat(researchSections)) s.RaiseAll();
     }
 
     void FillVehicles(SessionData data)
     {
         foreach (var v in data.Vehicles) vehicleRows.Add(new VehicleRow(v));
+        VehiclesNone.Text = Loc.T(data.VehiclesUnread ? "VehiclesUnread" : "VehiclesNone");
         VehiclesNone.Visibility = vehicleRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        VehiclesMaxAllButton.IsEnabled = vehicleRows.Count > 0;
+        VehiclesMaxAllButton.IsEnabled = QuickVehicles.IsEnabled = vehicleRows.Any(v => v.HasUpgrades);
     }
 
     void FillObjects(SessionData data)
@@ -346,8 +466,8 @@ public partial class MainWindow : Window
         // Removable kinds first, then by kind; within a kind in save order.
         foreach (var row in data.Objects.Select(o => new ObjectRow(o)).OrderBy(r => !r.CanDelete).ThenBy(r => r.Kind))
             objectRows.Add(row);
-        var kinds = new List<ObjectKindChoice> { new(null) };
-        kinds.AddRange(objectRows.Select(r => r.Kind).Distinct().Order().Select(k => new ObjectKindChoice(k)));
+        var kinds = new List<ObjectKindChoice> { new(null, objectRows.Count) };
+        kinds.AddRange(objectRows.GroupBy(r => r.Kind).OrderByDescending(g => g.Count()).Select(g => new ObjectKindChoice(g.Key, g.Count())));
         ObjectFilter.ItemsSource = kinds;
         ObjectFilter.SelectedIndex = 0;
         UpdateObjectSummary();
@@ -356,8 +476,8 @@ public partial class MainWindow : Window
     void FillCanisters(SessionData data)
     {
         foreach (var c in data.Canisters) canisterRows.Add(new CanisterRow(c));
-        var kinds = new List<KindChoice> { new("") };
-        kinds.AddRange(canisterRows.Select(r => r.KindKey).Distinct().Select(k => new KindChoice(k)));
+        var kinds = new List<KindChoice> { new("", canisterRows.Count) };
+        kinds.AddRange(canisterRows.GroupBy(r => r.KindKey).Select(g => new KindChoice(g.Key, g.Count())));
         CanisterFilter.ItemsSource = kinds;
         CanisterFilter.SelectedIndex = 0;
         UpdateCanisterSummary();
@@ -380,6 +500,8 @@ public partial class MainWindow : Window
         Line("InfoConveyors", data.ConveyorCount.ToString("N0", Culture));
         Line("InfoStorage", data.Canisters.Count.ToString("N0", Culture));
         Line("InfoNodes", data.Trees.Sum(t => t.Nodes.Count));
+        if (data.Research is { Enabled: true } research)
+            Line("InfoResearch", $"{GameData.Research.Count(p => research.IsDone(p.Id))} / {GameData.Research.Count}");
         Line("InfoVehicles", data.Vehicles.Count);
         Line("InfoObjects", string.Join(", ", data.Objects.GroupBy(o => o.Kind).OrderBy(g => g.Key)
             .Select(g => $"{g.Count()} × {GameData.FindObjectKind(g.Key)?.Name ?? Loc.T("ObjectUnknown", g.Key)}")));
@@ -389,14 +511,15 @@ public partial class MainWindow : Window
     void RefreshBackups()
     {
         if (current is null) { BackupList.ItemsSource = null; return; }
-        BackupList.ItemsSource = store.ListBackups(current).Select(dir =>
+        var backups = store.ListBackups(current).Select(dir =>
         {
             string name = Path.GetFileName(dir);
             string when = DateTime.TryParseExact(name, "yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)
                 ? t.ToString("G", Culture) : name;
-            var file = new FileInfo(Path.Combine(dir, "session.moon"));
-            return new BackupItem(dir, name, when, file.Exists ? $"{(file.Length / 1024.0).ToString("N0", Culture)} KB" : "");
+            return new BackupItem(dir, name, when, (store.BackupSize(current, dir) / 1024.0).ToString("N0", Culture) + " KB", SaveStore.IsCompleteBackup(dir));
         }).ToList();
+        BackupList.ItemsSource = backups;
+        BackupsNone.Visibility = backups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---------------------------------------------------------------- state / status
@@ -417,6 +540,7 @@ public partial class MainWindow : Window
         if (!dirty) SetStatus(Loc.T("Unsaved"), StatusKind.Warn);
         dirty = true;
         UpdateButtons();
+        QueueOverview();
     }
 
     void UpdateButtons()
@@ -431,11 +555,11 @@ public partial class MainWindow : Window
         if (running == gameRunning && IsLoaded) return;
         gameRunning = running;
         GameRunningBanner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        if (!running && !dirty && current is not null) SetStatus(Loc.T("GameClosed"), StatusKind.Good);
         UpdateButtons();
     }
 
-    bool ConfirmDiscard() =>
-        MessageBox.Show(this, Loc.T("DiscardQuestion"), Loc.T("DiscardTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    bool ConfirmDiscard() => Dialog.Ask(this, Loc.T("DiscardQuestion"), Loc.T("DiscardTitle"));
 
     void Window_Closing(object? sender, CancelEventArgs e)
     {
@@ -504,6 +628,71 @@ public partial class MainWindow : Window
     {
         if (TreeAllLevel.SelectedItem is int level)
             foreach (var r in nodeRows.Where(IsGameNode)) r.Level = level;
+    }
+
+    void TreeMax_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var r in nodeRows.Where(IsGameNode)) r.Level = r.Max;
+    }
+
+    // ---------------------------------------------------------------- research
+
+    bool researchBusy;
+
+    /// <summary>Keeps the projects consistent: what a finished one needs is finished too.</summary>
+    void Research_Click(object sender, RoutedEventArgs e)
+    {
+        if (researchBusy || sender is not CheckBox { DataContext: ResearchRow row }) return;
+        researchBusy = true;
+        try
+        {
+            if (row.Done) Finish(row); else Reset(row);
+        }
+        finally { researchBusy = false; }
+
+        void Finish(ResearchRow r)
+        {
+            r.Done = true;
+            foreach (var need in researchRows.Where(x => !x.Done && r.Needs.Contains(x.Id)).ToList()) Finish(need);
+        }
+        void Reset(ResearchRow r)
+        {
+            r.Done = false;
+            foreach (var later in researchRows.Where(x => x.Done && x.Needs.Contains(r.Id)).ToList()) Reset(later);
+        }
+    }
+
+    void ResearchAll_Click(object sender, RoutedEventArgs e)
+    {
+        bool done = (string)((Button)sender).Tag == "all";
+        foreach (var r in researchRows) r.Done = done;
+    }
+
+    /// <summary>Finishes one stage together with everything it builds on.</summary>
+    void ResearchStage_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: SectionVm section }) return;
+        foreach (var r in section.Rows.Cast<ResearchRow>()) Finish(r);
+
+        void Finish(ResearchRow r)
+        {
+            r.Done = true;
+            foreach (var need in researchRows.Where(x => !x.Done && r.Needs.Contains(x.Id)).ToList()) Finish(need);
+        }
+    }
+
+    // ---------------------------------------------------------------- quick actions
+
+    void QuickTools_Click(object sender, RoutedEventArgs e)
+    {
+        UnlockAllTools_Click(sender, e);
+        MaxAllTools_Click(sender, e);
+    }
+
+    void QuickStorage_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var r in canisterRows) r.Amount = r.Capacity;
+        UpdateCanisterSummary();
     }
 
     // ---------------------------------------------------------------- vehicles
@@ -583,21 +772,20 @@ public partial class MainWindow : Window
 
         if (!TryGetBalance(out decimal balance, out string? error))
         {
-            MessageBox.Show(this, Loc.T("BalancePrefix", error ?? ""), Loc.T("InvalidInput"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialog.Error(this, Loc.T("BalancePrefix", error ?? ""), Loc.T("InvalidInput"));
             return;
         }
 
         var removals = vehicleRows.Where(v => v.Delete).Select(v => v.Name)
             .Concat(objectRows.Where(o => o.Delete).GroupBy(o => o.Name).Select(g => $"{g.Count()} × {g.Key}"))
             .ToList();
-        if (removals.Count > 0 && MessageBox.Show(this, Loc.T("ConfirmRemove", string.Join("\n", removals.Select(r => "• " + r))),
-                Loc.T("ConfirmRemoveTitle"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        if (removals.Count > 0 && !Dialog.Ask(this, Loc.T("ConfirmRemove", string.Join("\n", removals.Select(r => "• " + r))), Loc.T("ConfirmRemoveTitle"), warning: true))
             return;
 
         try
         {
             Cursor = System.Windows.Input.Cursors.Wait;
-            var fresh = SessionData.Parse(loaded.Raw);
+            var fresh = loaded.Reread();
             Apply(fresh, balance);
             string backup = store.Save(current, fresh);
             dirty = false;
@@ -607,7 +795,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SetStatus(Loc.T("SaveFailedStatus", ex.Message), StatusKind.Error);
-            MessageBox.Show(this, ex.Message, Loc.T("SaveFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
+            Dialog.Error(this, ex.Message, Loc.T("SaveFailed"));
         }
         finally { Cursor = null; }
     }
@@ -692,6 +880,10 @@ public partial class MainWindow : Window
                 else if (row.Level > 0) tree.Nodes.Add(new TreeNode { Id = row.Id, Level = row.Level });
             }
 
+        // Research and difficulty
+        foreach (var row in researchRows.Where(r => r.Changed)) d.Research?.SetDone(row.Id, row.Done);
+        if (d.Difficulty is not null && DifficultyBox.SelectedItem is DifficultyChoice difficulty) d.Difficulty = difficulty.Level;
+
         // Vehicle upgrades (rows were created in file order)
         for (int i = 0; i < d.Vehicles.Count && i < vehicleRows.Count; i++)
         {
@@ -728,15 +920,12 @@ public partial class MainWindow : Window
 
     void RestoreBackup_Click(object sender, RoutedEventArgs e)
     {
-        if (current is null || BackupList.SelectedItem is not BackupItem item)
-        {
-            MessageBox.Show(this, Loc.T("SelectBackupFirst"), Loc.T("RestoreTitle"));
-            return;
-        }
-        if (MessageBox.Show(this, Loc.T("RestoreQuestion", current.Title, item.When), Loc.T("RestoreTitle"),
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (current is null || sender is not Button { DataContext: BackupItem item }) return;
+        if (!Dialog.Ask(this, Loc.T("RestoreQuestion", current.Title, item.When), Loc.T("RestoreTitle"))) return;
         try
         {
+            var check = store.CheckBackup(current, item.Path);
+            if (check is { Missing: > 0, Unusable: false } && !Dialog.Ask(this, Loc.T("RestoreIncomplete", check.Missing, check.Total), Loc.T("RestoreTitle"), warning: true)) return;
             store.Backup(current);
             store.Restore(current, item.Path);
             dirty = false;
@@ -780,7 +969,7 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog(this) != true) return;
         File.WriteAllBytes(dlg.FileName, data.Raw);
-        SetStatus(Loc.T("Exported", dlg.FileName), StatusKind.Good);
+        SetStatus(Loc.T("Exported", App.ShowPath(dlg.FileName)), StatusKind.Good);
     }
 
     void ImportRaw_Click(object sender, RoutedEventArgs e)
@@ -791,9 +980,9 @@ public partial class MainWindow : Window
         try
         {
             byte[] raw = File.ReadAllBytes(dlg.FileName);
-            SessionData.Parse(raw); // must still contain a readable player block
-            if (MessageBox.Show(this, Loc.T("ImportQuestion", Path.GetFileName(dlg.FileName), raw.Length, current.Title),
-                    Loc.T("ImportTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            // Must still contain a readable player block (a 1.1 save also needs the files next to it).
+            SessionData.Parse(raw, SessionData.PartsIn(Path.GetDirectoryName(current.SessionPath)!));
+            if (!Dialog.Ask(this, Loc.T("ImportQuestion", Path.GetFileName(dlg.FileName), raw.Length, current.Title), Loc.T("ImportTitle"))) return;
             string backup = store.WriteRaw(current, raw, data.Raw);
             dirty = false;
             LoadSlots(current.Key);
@@ -805,7 +994,7 @@ public partial class MainWindow : Window
     void ShowError(Exception ex)
     {
         SetStatus(ex.Message, StatusKind.Error);
-        MessageBox.Show(this, ex.Message, Loc.T("Error"), MessageBoxButton.OK, MessageBoxImage.Error);
+        Dialog.Error(this, ex.Message, Loc.T("Error"));
     }
 
     // ---------------------------------------------------------------- snapshot (--snapshot)
@@ -853,6 +1042,38 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- window chrome
+
+    void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // A window without the system frame would cover the taskbar when maximized: limit it to the work area of its monitor.
+    static IntPtr WindowHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int GetMinMaxInfo = 0x24, NearestMonitor = 2;
+        if (message != GetMinMaxInfo) return IntPtr.Zero;
+        var monitor = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(hwnd, NearestMonitor), ref monitor)) return IntPtr.Zero;
+        var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        info.MaxPosition = new NativePoint { X = monitor.Work.Left - monitor.Monitor.Left, Y = monitor.Work.Top - monitor.Monitor.Top };
+        info.MaxSize = new NativePoint { X = monitor.Work.Right - monitor.Work.Left, Y = monitor.Work.Bottom - monitor.Work.Top };
+        info.MaxTrackSize = new NativePoint { X = Math.Max(info.MaxTrackSize.X, info.MaxSize.X), Y = Math.Max(info.MaxTrackSize.Y, info.MaxSize.Y) };
+        Marshal.StructureToPtr(info, lParam, false);
+        return IntPtr.Zero; // not handled: WPF still applies the minimum size
+    }
+
+#pragma warning disable CS0649 // filled by Windows
+    struct NativePoint { public int X, Y; }
+    struct NativeRect { public int Left, Top, Right, Bottom; }
+    struct MinMaxInfo { public NativePoint Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize; }
+    struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public int Flags; }
+#pragma warning restore CS0649
+
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);

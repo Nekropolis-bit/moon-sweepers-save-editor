@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.0
+
+Support for Moon Sweepers 1.1 (17 December 2026), backups that can always be restored, and a completely new design.
+
+- **Saves of game version 1.1** can be opened and edited. The game now keeps its worlds in `slot-normal-N` / `slot-creative-N` and splits a save into sections with their own checksums, partly in separate files; version 2.2.0 did not find these worlds at all. Worlds are listed with the name you gave them. Old worlds (up to 1.0.7) are still listed and work as before.
+- **Backups are complete now.** Most of the terrain is stored in separate files next to the save, and the game deletes the ones its current save no longer uses. Editor backups did not include them, so restoring an older backup could bring back a moon with missing terrain. A backup now contains everything that belongs to the save: terrain and data files (kept once per slot), player positions, robots, milestones, drawings and the world settings.
+- Restoring checks first whether everything is there. Backups of older editor versions are marked "without terrain files"; the editor says how many files are gone and asks before restoring. Files still found in the game's own full backups are used. A backup that the game could not open is refused and the current save stays as it is.
+- Restored files get the current date, so that Steam Cloud does not take them for outdated. An outdated `live.moon` (play time and positions) is no longer left next to an older save.
+- If a save cannot be read, the Backups tab stays available.
+- **New design**: dark HUD look with a sidebar instead of the tab row. Pages are split into titled sections with icons, colours and progress; levels are shown as segments you can click; upgrades and research projects come with the game's own explanation, and research shows which project is needed first.
+- The window can be used down to 1140 × 680.
+- New **Overview** page: how much of the moon is cleaned, research, upgrades and tools at a glance, plus one-click actions for the most common edits.
+- Upgrades now have the names the game uses (for example "Wide Heads" instead of "Sweep width").
+- New **Research** tab (1.1): all 47 research projects, one by one or all at once. Ticking a project also finishes the ones it needs. The world's difficulty (relaxed, standard, challenging) can be changed there too.
+- New tools: Angle Vacuum, telescopic brush, hand vacuum Mk I and Mk II, Robot Controller. New upgrade nodes: belt motors, backpack, minimap. New vehicles: moon dirt bike, crater crawler and Leviathan (which has no upgrades). New building types are listed with their names on the Objects page (called World before).
+- The upgrade tree knows the game's maximum of every node (the game lowers higher values when loading), with a new "All to max" button.
+- Vehicles with certain upgrade levels (for example only Cruise Control as the last one installed) could make the whole vehicle list disappear from the Vehicles page. They were never removed from the save; the list is now read correctly. Should a list ever not be readable again, the tab says so.
+- Removing objects from a world that was taken over from 1.0.7 also removes them from the game's list of old buildings. Without that the game refuses the save.
+- The two "earned" statistics were named wrongly: they are kilograms (delivered and launched dust). The game does not load a save in which more is pending than was delivered, so the editor keeps these numbers consistent when saving.
+- Paths are shown with `%USERPROFILE%` (Windows) or `~` (Linux) instead of the real user folder.
+- Linux build: same changes; passes the automated UI test but is not tested on a real Linux system yet.
+
 ## 2.2.0
 
 Vehicle upgrades, removing vehicles and objects placed in the world.
