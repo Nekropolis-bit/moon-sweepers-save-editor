@@ -13,7 +13,7 @@
     <AssemblyName>MoonSweeperEditor</AssemblyName>
     <RootNamespace>MoonSweeperEditor</RootNamespace>
     <Product>Moon Sweepers Savegame Editor (Linux)</Product>
-    <Version>3.1.0</Version>
+    <Version>3.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
@@ -32,6 +32,7 @@
   <ItemGroup>
     <Compile Include="..\MoonSweeperEditor\Core\*.cs" LinkBase="Core" />
     <Compile Include="..\MoonSweeperEditor\EditorRows.cs" Link="EditorRows.cs" />
+    <Compile Include="..\MoonSweeperEditor\AchievementRows.cs" Link="AchievementRows.cs" />
     <Compile Include="..\MoonSweeperEditor\ResearchTree.cs" Link="ResearchTree.cs" />
     <Compile Include="..\MoonSweeperEditor\AppSettings.cs" Link="AppSettings.cs" />
     <AvaloniaResource Include="..\MoonSweeperEditor\Assets\icon.png" Link="Assets\icon.png" />

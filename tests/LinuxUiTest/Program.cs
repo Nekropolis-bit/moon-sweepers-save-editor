@@ -30,6 +30,9 @@ string root = args[0];
         store.Save(first, d);
     }
 }
+// Own Wine registry file and Steam folder: this test must never touch the real progress.
+var steam = new FakeSteam(Path.Combine(root, "fake-steam"));
+Achievements.Override = (new WinePrefs(steam.Registry), steam.Folder);
 App.ParseArgs(["--root", root, "--lang", "en"]);
 AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
 
@@ -173,6 +176,48 @@ if (objectItem is not null)
     All<CheckBox>(objectItem).First().IsChecked = true; Pump();
     removedId = ((ObjectRow)objectItem.DataContext!).Id;
     Check(((ObjectRow)objectItem.DataContext!).Delete, $"object {removedId} marked for removal");
+}
+
+// Achievements: not part of the save, so nothing here may mark the editor as changed or wait for "Save".
+{
+    string status() => Named<TextBlock>("StatusText").Text ?? "";
+    var page = (AchievementsVm)Named<StackPanel>("AchievementsPage").DataContext!;
+    string backups = Path.Combine(root, "EditorBackups", "achievements");
+
+    // The last used account has no progress yet; the other one on this computer does.
+    tabs.SelectedItem = Named<TabItem>("AchievementsTab"); Pump();
+    Check(page.Failed && page.ProblemText.Contains("has not stored any progress"), "no progress stored: " + status());
+    steam.WriteRegistry("1|12.5|16|3|1|100.5|50|ACH_DUST_10KG,ACH_FROM_AN_UPDATE");
+    string registryBefore = File.ReadAllText(steam.Registry);
+    Click(All<Button>(Named<StackPanel>("AchievementsPage")).First(b => (string?)b.Content == Text.Of("AchRetry")));
+    Check(page is { Loaded: true, Failed: false, UnlockedCount: 1, QueuedCount: 1 } && page.Rows.Count == 6, "list after trying again: " + page.CountText + ", " + page.QueuedText);
+    Check(page.Sections.Select(s => s.Key).SequenceEqual(["AchClean", "AchFun", "AchOther"]), "sections, with one for achievements the editor does not know");
+    Check(page.Sections[0].Rows.Cast<AchievementRow>().Select(r => r.Id).SequenceEqual(["ACH_DUST_10KG", "ACH_DUST_100KG", "ACH_DUST_1000KG", "ACH_DUST_10000KG"]), "10 kg before 100 kg");
+    Button[] buttons(string key) => [.. All<Button>(Named<ItemsControl>("AchievementItems")).Where(b => b.IsEffectivelyVisible && (string?)b.Content == Text.Of(key))];
+    Check(buttons("AchUnlock").Length == 4 && buttons("AchTakeBack").Length == 1, "each achievement has the button that fits");
+
+    Click(buttons("AchUnlock").First(b => b.DataContext is AchievementRow { Id: "ACH_DUST_1000KG" }));
+    Check(steam.Progress == "1|12.5|16|3|1|100.5|50|ACH_DUST_10KG,ACH_FROM_AN_UPDATE,ACH_DUST_100KG,ACH_DUST_1000KG", "marks the goal and the lower one, counters untouched: " + status());
+    Check(Directory.GetFiles(backups).Length == 1 && File.ReadAllText(Directory.GetFiles(backups)[0]).EndsWith("ACH_FROM_AN_UPDATE"), "old progress is backed up");
+    Click(buttons("AchTakeBack").First(b => b.DataContext is AchievementRow { Id: "ACH_DUST_100KG" }));
+    Check(steam.Progress.EndsWith("|ACH_DUST_10KG,ACH_FROM_AN_UPDATE"), "taking the lower goal back takes the higher one along");
+    Check(File.ReadAllText(steam.Registry) == registryBefore, "the rest of the registry file is unchanged, byte for byte");
+
+    Named<ListBox>("AchievementFilters").SelectedIndex = 1; Pump();
+    Check(page.Sections.Sum(s => s.Rows.Count) == 4 && buttons("AchUnlock").Length == 4, "filter: locked");
+    Click(Named<Button>("FlagDe"));
+    Check(page.Filters[1].Name == "Gesperrt" && Named<ListBox>("AchievementFilters").SelectedIndex == 1
+          && page.Rows.First(r => r.Id == "ACH_FINE_PRINT").Description.StartsWith("Füll"), "German texts after the switch, filter kept");
+    Click(Named<Button>("FlagEn"));
+
+    Button Answer(string key) => All<Button>(window.OwnedWindows.First()).First(b => (string?)b.Content == Text.Of(key));
+    string unchanged = steam.Progress;
+    Click(Named<Button>("AchievementsAll")); Click(Answer("No"));
+    Check(steam.Progress == unchanged, "\"No\" marks nothing");
+    Click(Named<Button>("AchievementsAll")); Click(Answer("Yes"));
+    Check(steam.Progress.Split('|')[^1].Split(',').Order().SequenceEqual(FakeSteam.Ids.Order()) && !Named<Button>("AchievementsAll").IsEnabled, "\"Unlock all\" marks the rest, nothing twice");
+    Click(Named<Button>("AchievementsBack"));
+    Check(steam.Progress.EndsWith("|ACH_DUST_10KG") && page is { QueuedCount: 0, UnlockedCount: 1 }, "take all back: only what Steam has stays");
 }
 
 // Storage: robot/2 contents = 10.

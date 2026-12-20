@@ -110,7 +110,7 @@
                 </Rectangle>
             </Grid>
 
-            <TabControl x:Name="Tabs" Grid.Row="2" IsEnabled="False">
+            <TabControl x:Name="Tabs" Grid.Row="2" IsEnabled="False" SelectionChanged="Tabs_SelectionChanged">
 
                 <!-- ===================== Overview ===================== -->
                 <TabItem Header="{l:T TabOverview}" l:Ui.Icon="overview" l:Ui.Group="{l:T NavWorld}" Classes="first">
@@ -749,6 +749,95 @@
                             </DockPanel>
                         </l:HudCard>
                     </DockPanel>
+                </TabItem>
+
+                <!-- ===================== Achievements ===================== -->
+                <TabItem x:Name="AchievementsTab" Header="{l:T TabAchievements}" l:Ui.Icon="trophy" l:Ui.Group="{l:T NavSteam}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="AchievementsPage" Margin="32,24,32,36">
+                            <l:PageHead Icon="trophy" Path="MOON://ACHIEVEMENTS" Title="{l:T TabAchievements}" Sub="{l:T SubAchievements}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="AchievementsReload" Classes="small" l:Ui.Icon="reload" Content="{l:T Reload}" Click="AchievementsReload_Click" Margin="0,0,8,0" />
+                                    <Button x:Name="AchievementsAll" Classes="accent" l:Ui.Icon="unlock" Content="{l:T UnlockAll}" Click="AchievementsAll_Click" IsEnabled="{Binding CanUnlockAll}" />
+                                </StackPanel>
+                            </l:PageHead>
+
+                            <l:HudCard Accent="#FFC24D" Padding="20,16" Margin="0,0,0,14" IsVisible="{Binding Failed}">
+                                <DockPanel>
+                                    <l:HexIcon DockPanel.Dock="Left" Icon="warning" Accent="#FFC24D" Width="46" Height="46" Margin="0,0,16,0" />
+                                    <Button DockPanel.Dock="Right" l:Ui.Icon="reload" Content="{l:T AchRetry}" Click="AchievementsReload_Click" VerticalAlignment="Center" Margin="20,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{l:T AchProblem}" Classes="cardtitle" />
+                                        <TextBlock Text="{Binding ProblemText}" Classes="hint" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </l:HudCard>
+
+                            <StackPanel IsVisible="{Binding Loaded}">
+                                <l:HudCard Accent="#FFD36B" Strong="True" Padding="24,16">
+                                    <DockPanel>
+                                        <l:Ring DockPanel.Dock="Left" Fraction="{Binding Fraction}" Accent="#FFD36B" Icon="trophy" Margin="0,0,24,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{l:T AchProgress}" Classes="eyebrow" />
+                                            <TextBlock Text="{Binding CountText}" Classes="figure" Foreground="{StaticResource Gold}" />
+                                            <TextBlock Text="{l:T AchHint}" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </l:HudCard>
+
+                                <l:HudCard Accent="#4FD8FF" Padding="18,12" Margin="0,12,0,0" IsVisible="{Binding AnyQueued}">
+                                    <DockPanel>
+                                        <l:Glyph DockPanel.Dock="Left" Icon="clock" Stroke="{StaticResource Neon}" Width="18" Height="18" Margin="0,0,12,0" />
+                                        <Button x:Name="AchievementsBack" DockPanel.Dock="Right" Classes="small" l:Ui.Icon="undo" Content="{l:T AchTakeBack}" Click="AchievementsBack_Click" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                        <TextBlock Text="{Binding QueuedText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </l:HudCard>
+
+                                <ListBox x:Name="AchievementFilters" Classes="chips" Margin="0,16,0,0" ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter, Mode=TwoWay}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <l:Glyph Icon="{Binding Icon}" Width="15" Height="15" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Count}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource Neon}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <ItemsControl x:Name="AchievementItems" ItemsSource="{Binding Sections}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <l:SectionHead Title="{Binding Title}" Icon="{Binding Icon}" Accent="{Binding Accent}" Count="{Binding Count}" />
+                                                <ItemsControl ItemsSource="{Binding Rows}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:CardGrid MinItemWidth="350" Gap="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <l:HudCard Accent="{Binding Accent}" Padding="12,11">
+                                                                <DockPanel>
+                                                                    <l:HexIcon DockPanel.Dock="Left" Icon="{Binding Icon}" Accent="{Binding Accent}" Width="48" Height="48" Margin="2,0,14,0" />
+                                                                    <Button DockPanel.Dock="Right" Classes="small" l:Ui.Icon="unlock" Content="{l:T AchUnlock}" Click="AchievementUnlock_Click" VerticalAlignment="Center" Margin="12,0,0,0" IsVisible="{Binding Locked}" />
+                                                                    <Button DockPanel.Dock="Right" Classes="small" l:Ui.Icon="undo" Content="{l:T AchTakeBack}" Click="AchievementBack_Click" VerticalAlignment="Center" Margin="12,0,0,0" IsVisible="{Binding Queued}" />
+                                                                    <l:Glyph DockPanel.Dock="Right" Icon="check" Stroke="{StaticResource Good}" Width="20" Height="20" Margin="12,0,4,0" IsVisible="{Binding Unlocked}" />
+                                                                    <StackPanel VerticalAlignment="Center" ToolTip.Tip="{Binding Id}" Background="Transparent">
+                                                                        <TextBlock Text="{Binding Name}" Classes="cardtitle" FontSize="15" TextWrapping="Wrap" />
+                                                                        <TextBlock Text="{Binding Description}" Classes="hint" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                                        <TextBlock Text="{Binding When}" FontSize="11" Foreground="{Binding WhenAccent, Converter={StaticResource Hex}}" TextWrapping="Wrap" Margin="0,3,0,0" IsVisible="{Binding HasWhen}" />
+                                                                        <l:Chip Text="{l:T AchHidden}" Accent="#9AA8BE" HorizontalAlignment="Left" Margin="0,5,0,0" IsVisible="{Binding Hidden}" />
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                            </l:HudCard>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
 
                 <!-- ===================== Backups ===================== -->

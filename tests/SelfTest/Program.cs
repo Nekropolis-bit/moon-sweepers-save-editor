@@ -4,6 +4,8 @@ if (args.Length == 2 && args[0] == "--e2e") return EndToEnd(args[1]);
 if (args.Length == 2 && args[0] == "--edit") return EditAndKeep(args[1]);
 if (args.Length == 2 && args[0] == "--restore") return RestoreAfterCleanup(args[1]);
 if (args.Length >= 2 && args[0] == "--kinds") return Kinds(args[1..]);
+if (args.Length == 1 && args[0] == "--achievements") return ShowAchievements();
+if (args.Length == 1 && args[0] == "--prefs") return Prefs();
 
 // Read-only checks: every session.moon below the given folders must parse, round-trip byte-identically,
 // and survive an edit + re-encode cycle (done in memory only).
@@ -408,4 +410,31 @@ static int RestoreAfterCleanup(string root)
     }
     Console.WriteLine("restore OK");
     return 0;
+}
+
+// Writes a value of its own next to the game's settings, reads it back and removes it.
+static int Prefs()
+{
+    const string name = "MoonSweeperEditor.SelfTest", text = "1|12.5|16|ACH_A,ACH_B";
+    var prefs = new RegistryPrefs();
+    prefs.Write(name, text);
+    bool ok = prefs.Read(name) == text;
+    if (OperatingSystem.IsWindows())
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\DragDropGames\MoonSweepers", writable: true)!;
+        foreach (string value in key.GetValueNames().Where(n => n.StartsWith(name))) key.DeleteValue(value);
+    }
+    ok &= prefs.Read(name) is null;
+    Console.WriteLine(ok ? "ok" : "FAILED");
+    return ok ? 0 : 1;
+}
+
+// Lists the achievements as the editor sees them. Changes nothing.
+static int ShowAchievements()
+{
+    var list = Achievements.For(SaveStore.DefaultRoot).Read();
+    foreach (var a in list.OrderBy(a => Achievements.Order(a.Id))) Console.WriteLine($"{a.State,-8} {Achievements.Section(a.Id),-12} {a.Id,-28} {a.Name} | {a.Description}");
+    int unknown = list.Count(a => !Achievements.IsKnown(a.Id)), empty = list.Count(a => a.Name.Length == 0 || a.Description.Length == 0);
+    Console.WriteLine($"{list.Count} achievements, {list.Count(a => a.State == AchievementState.Unlocked)} unlocked, {list.Count(a => a.State == AchievementState.Queued)} queued, {unknown} unknown to the editor, {empty} incomplete");
+    return list.Count > 0 && unknown == 0 && empty == 0 ? 0 : 1;
 }

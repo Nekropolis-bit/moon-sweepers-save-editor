@@ -1,6 +1,6 @@
 # Moon Sweepers Savegame Editor
 
-Save game editor for **Moon Sweepers** (DragDropGames, Unity IL2CPP, Steam app 5335510). Edits money, tools, the upgrade tree, vehicle upgrades and storage contents, removes vehicles and placed objects, and writes the save so the game accepts it. One self-contained exe with a dark theme, English and German UI.
+Save game editor for **Moon Sweepers** (DragDropGames, Unity IL2CPP, Steam app 5335510). Edits money, tools, the upgrade tree, vehicle upgrades and storage contents, removes vehicles and placed objects, unlocks achievements, and writes the save so the game accepts it. One self-contained exe with a dark theme, English and German UI.
 
 Unofficial fan tool, not affiliated with DragDropGames.
 
@@ -11,12 +11,15 @@ Unofficial fan tool, not affiliated with DragDropGames.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!TIP]
-> **✔ Update 3.1.0: research tree, and belts up to Mk 8**
+> **✔ Update 3.2.0: achievements**
+> New **Achievements** page: see all 52 achievements and mark the ones you want. The game unlocks them at its next start. See [3.2.0](../../releases/tag/v3.2.0).
+>
+> **3.1.0: research tree, and belts up to Mk 8**
 > The **Research** page is a tree like in the game's lab. Finishing research now also sets the upgrades that go with it: before, conveyor belts stayed at their old Mark (e.g. Mk 4) even with all research done. Also fixes edits that could make the game refuse a save. See [3.1.0](../../releases/tag/v3.1.0).
 > Checked in the game with Moon Sweepers 1.1.1 (Steam build 27515146). Version 2.2.0 and older do not see 1.1 worlds.
 
 > [!NOTE]
-> **🐧 Linux players: does 3.1.0 work for you?**
+> **🐧 Linux players: does 3.2.0 work for you?**
 > I can't test Linux myself. Please fill in the short [Linux test report](../../issues/new?template=linux-test-report.yml), **also when everything works**. Then I can mark it as tested in the [Linux](#linux) section. Thanks!
 
 ![Overview page](docs/overview.png)
@@ -33,6 +36,7 @@ Unofficial fan tool, not affiliated with DragDropGames.
 | **Vehicles** | Upgrade levels of every owned vehicle (Tuned Motors, Big Hopper, Turbo Kit, Cruise Control, Suction Control, Quick Release, Floodlights), all to max, remove a vehicle |
 | **Objects** | Everything placed in the world with type and position; remove J.O.O.N.A.S., robot vacuums Mk I/II and packagers together with their storage |
 | **Storage** | Contents of the silo, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
+| **Achievements** | All 52 achievements with description and date; mark one or all, the game unlocks them at its next start |
 | **Backups** | Automatic, complete backup before every save (terrain files included), manual backup, restore any backup |
 | **Raw data** | Export the decompressed save as `.bin` (hex editing) and import it again |
 
@@ -52,6 +56,8 @@ Also:
 | Vehicles | Objects | Storage |
 |----------|---------|---------|
 | ![Vehicles page](docs/vehicles.png) | ![Objects page](docs/objects.png) | ![Storage page](docs/storage.png) |
+
+![Achievements page](docs/achievements.png)
 
 German UI: [docs/overview-de.png](docs/overview-de.png)
 
@@ -87,6 +93,7 @@ Notes:
 - Container levels of tools go from 0 to 3. Research only allows buying an upgrade in the game; the editor sets the matching upgrades together with the research (switch on the Research page). Each upgrade node goes up to the game's own maximum; the game lowers anything above when loading.
 - Vehicles are bought in the game; the editor only changes their upgrade levels or removes them (no refund).
 - Other placed objects (solar panels, presses, pressure chambers, capsule catchers, garages) are listed on the Objects page but locked, because they have more save data that is not fully known yet.
+- Achievements are not part of a save. The game keeps its own list of reached ones (Windows registry, under Proton in `user.reg` of the prefix) and reports what Steam does not have yet right after it starts. The editor only changes that list, with the game closed; it never connects to Steam. Marked achievements can be taken back until the game starts, after that they stay on your Steam profile. They are not earned by playing and Valve does not officially allow that, so use this page at your own risk.
 - `slot.json` is only the main-menu preview. The editor updates its `dollars`; play time there is overwritten by the game.
 
 ## Antivirus deleted or blocked the exe
@@ -134,11 +141,11 @@ A separate Linux build, made on request of a user. The automatic backups work th
 
 | Version | Linux status |
 |---------|--------------|
-| 3.1.0, 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
+| 3.2.0, 3.1.0, 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
 | 2.2.0, 2.1.0 | ☐ not tested yet |
 | 2.0.1 | ☑ works, reported by Linux players on Steam |
 
-**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.1.0, the box above gets ticked.
+**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.2.0, the box above gets ticked.
 
 1. Download `MoonSweeperEditor-linux-x64.tar.gz` from the [latest release](../../releases/latest).
 2. Close the game, then:
@@ -228,7 +235,7 @@ cd tests/SelfTest
 dotnet run -c Release -- "%USERPROFILE%\AppData\LocalLow\DragDropGames\MoonSweepers"
 ```
 
-`dotnet run -c Release -- --e2e <folder>` exercises the write path (backup, write, stale-save check, restore), and `--restore <folder>` restores a backup after every file it needs was deleted, as the game does it. Only run them on a **copy** of the save folder.
+`dotnet run -c Release -- --e2e <folder>` exercises the write path (backup, write, stale-save check, restore), and `--restore <folder>` restores a backup after every file it needs was deleted, as the game does it. Only run them on a **copy** of the save folder. `--achievements` lists the achievements as the editor sees them and changes nothing.
 
 Linux build (single file, self-contained):
 
@@ -256,6 +263,7 @@ Command-line options of the editor, mainly for testing and screenshots:
 | `src/MoonSweeperEditor/Core/SessionData.cs`, `ResearchState.cs` | Locate, parse and rebuild the player block |
 | `src/MoonSweeperEditor/Core/SaveSlot.cs`, `SaveStore.cs` | Slots, `slot.json`, backups, safe writing |
 | `src/MoonSweeperEditor/Core/GameData.cs`, `GameArt.cs`, `Loc.cs` | Tool/node ids and names, icons and colours, English/German texts |
+| `src/MoonSweeperEditor/Core/Achievements.cs`, `GamePrefs.cs` | The game's list of achievements and where it is stored |
 | `src/MoonSweeperEditor/MainWindow.xaml` | UI; `Themes/Hud.xaml` holds the dark theme, `Ui/` the custom controls (cards, icons, level bars, moon gauge) and dialogs |
 | `src/MoonSweeperEditor.Linux` | Linux build (Avalonia UI, save folder search under Proton); uses the same `Core/` |
 | `tests/SelfTest` | Parser and write-path checks |

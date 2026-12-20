@@ -48,6 +48,7 @@ public partial class MainWindow : Window
     // The same rows in titled groups, as the pages show them.
     List<SectionVm> toolSections = [], nodeSections = [], researchSections = [];
     readonly OverviewVm overview = new();
+    readonly AchievementsVm achievements = new();
     readonly ICollectionView canisterView, objectView;
 
     SaveSlot? current;
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
         HotbarItems.ItemsSource = hotbarRows;
         VehicleItems.ItemsSource = vehicleRows;
         OverviewPage.DataContext = WorldCard.DataContext = overview;
+        AchievementsPage.DataContext = achievements;
         VersionText.Text = "SAVEGAME EDITOR · v" + typeof(App).Assembly.GetName().Version?.ToString(3);
         canisterView = CollectionViewSource.GetDefaultView(canisterRows);
         CanisterGrid.ItemsSource = canisterView;
@@ -164,6 +166,7 @@ public partial class MainWindow : Window
                 SelectedSlotBox.SelectedIndex = index;
             }
 
+            achievements.Refresh();
             ShowHeader(current);
             UpdateOverview();
             if (current?.Data is { } data)
@@ -263,16 +266,23 @@ public partial class MainWindow : Window
             ShowHeader(slot);
             UpdateOverview();
 
-            if (slot is null) { Tabs.IsEnabled = false; return; }
+            if (slot is null)
+            {
+                // Achievements do not need a save.
+                EnableTabs(false, backups: false);
+                Tabs.IsEnabled = true;
+                Tabs.SelectedItem = AchievementsTab;
+                return;
+            }
             RefreshBackups();
 
             if (!slot.CanEdit || slot.Data is not { } data)
             {
                 // Backups stay reachable: a broken save is exactly when they are needed.
                 bool hasBackups = store.ListBackups(slot).Count > 0;
-                EnableTabs(false);
-                Tabs.IsEnabled = hasBackups;
-                if (hasBackups) Tabs.SelectedItem = BackupsTab;
+                EnableTabs(false, hasBackups);
+                Tabs.IsEnabled = true;
+                if (Tabs.SelectedItem != AchievementsTab) Tabs.SelectedItem = hasBackups ? BackupsTab : AchievementsTab;
                 SetStatus(Loc.T(hasBackups ? "OnlyBackups" : "CannotEdit", slot.Error ?? ""), StatusKind.Error);
                 return;
             }
@@ -299,9 +309,9 @@ public partial class MainWindow : Window
         }
     }
 
-    void EnableTabs(bool all)
+    void EnableTabs(bool all, bool backups = true)
     {
-        foreach (var tab in Tabs.Items.OfType<TabItem>()) tab.IsEnabled = all || tab == BackupsTab;
+        foreach (var tab in Tabs.Items.OfType<TabItem>()) tab.IsEnabled = all || tab == AchievementsTab || (backups && tab == BackupsTab);
     }
 
     static T? Pick<T>(List<T> list, Func<T, string> owner) where T : class =>
@@ -814,6 +824,54 @@ public partial class MainWindow : Window
         var rows = canisterView.Cast<CanisterRow>().ToList();
         double amount = rows.Sum(r => r.Amount), capacity = rows.Sum(r => r.Capacity);
         CanisterSummary.Text = Loc.T("StorageSummary", rows.Count, amount.ToString("N0", Culture), capacity.ToString("N0", Culture));
+    }
+
+    // ---------------------------------------------------------------- achievements
+
+    // Read again whenever the page is opened: the game may have run in between.
+    void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource == Tabs && Tabs.SelectedItem == AchievementsTab) LoadAchievements();
+    }
+
+    void AchievementsReload_Click(object sender, RoutedEventArgs e) => LoadAchievements();
+
+    void LoadAchievements()
+    {
+        achievements.Load(Achievements.For(store.Root));
+        if (achievements.Failed) SetStatus(achievements.ProblemText, StatusKind.Warn);
+        else SetStatus(Loc.T("AchLoaded", achievements.UnlockedCount, achievements.Rows.Count), StatusKind.Neutral);
+    }
+
+    void AchievementUnlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AchievementRow row }) ChangeAchievements([row.Id], true, row.Name);
+    }
+
+    void AchievementBack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: AchievementRow row }) ChangeAchievements([row.Id], false);
+    }
+
+    void AchievementsBack_Click(object sender, RoutedEventArgs e) => ChangeAchievements(achievements.QueuedIds, false);
+
+    void AchievementsAll_Click(object sender, RoutedEventArgs e)
+    {
+        var locked = achievements.LockedIds;
+        if (locked.Count > 0 && Dialog.Ask(this, Loc.T("AchAskAll", locked.Count), Loc.T("AchAllTitle")))
+            ChangeAchievements(locked, true, locked.Count.ToString(Culture));
+    }
+
+    void ChangeAchievements(IReadOnlyList<string> ids, bool unlock, string what = "")
+    {
+        try
+        {
+            var source = Achievements.For(store.Root);
+            source.Change(ids, unlock);
+            achievements.Load(source);
+            SetStatus(unlock ? Loc.T("AchMarked", what) : Loc.T("AchTakenBack"), StatusKind.Good);
+        }
+        catch (Exception ex) { ShowError(ex); }
     }
 
     // ---------------------------------------------------------------- save

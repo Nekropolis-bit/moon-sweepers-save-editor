@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0
+
+Checked with Steam build 27529147: the save format is the same as in 1.1.1.
+
+### Added
+- New **Achievements** page: all 52 achievements with what they ask for and when you got them. Mark them one by one or all at once; filter by locked, marked and unlocked.
+- The editor does not talk to Steam. The game keeps its own list of reached achievements next to its settings; the editor adds to that list, and the game reports them to Steam itself at its next start. Until then you can take them back.
+- The old list is backed up in `EditorBackups\achievements` before every change. The page also works without a save game.
+- Goals of the same kind belong together: marking "Collect 1,000 kg" also marks 10 kg and 100 kg, because the game would reach them anyway.
+- Linux build: same page, through the registry file of the Proton prefix. Not tested on a real Linux system yet.
+
 ## 3.1.0
 
 Checked with Moon Sweepers 1.1.1 (Steam build 27515146).
