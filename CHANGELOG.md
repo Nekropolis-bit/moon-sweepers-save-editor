@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.1
+
+### Fixed
+- **Filling the storage did not reach every unloading dock.** The game creates the silo of a dust collector (where vehicles are unloaded) only when a vehicle is unloaded there for the first time. A dock that was never used was missing from the Storage page, so "Fill storage" left it empty. Such docks are now listed (Mk 1: 6,000 kg, Mk 2: 12,000 kg) and can be filled; the entry is written only once the dock holds something. Checked in the game.
+
 ## 3.2.0
 
 Checked with Steam build 27529147: the save format is the same as in 1.1.1.

@@ -11,7 +11,10 @@ Unofficial fan tool, not affiliated with DragDropGames.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!TIP]
-> **✔ Update 3.2.0: achievements**
+> **✔ Update 3.2.1: unloading docks**
+> Unloading docks that were never used can now be filled too. Before, "Fill storage" skipped them. See [3.2.1](../../releases/tag/v3.2.1).
+>
+> **3.2.0: achievements**
 > New **Achievements** page: see all 52 achievements and mark the ones you want. The game unlocks them at its next start. See [3.2.0](../../releases/tag/v3.2.0).
 >
 > **3.1.0: research tree, and belts up to Mk 8**
@@ -19,7 +22,7 @@ Unofficial fan tool, not affiliated with DragDropGames.
 > Checked in the game with Moon Sweepers 1.1.1 (Steam build 27515146). Version 2.2.0 and older do not see 1.1 worlds.
 
 > [!NOTE]
-> **🐧 Linux players: does 3.2.0 work for you?**
+> **🐧 Linux players: does 3.2.1 work for you?**
 > I can't test Linux myself. Please fill in the short [Linux test report](../../issues/new?template=linux-test-report.yml), **also when everything works**. Then I can mark it as tested in the [Linux](#linux) section. Thanks!
 
 ![Overview page](docs/overview.png)
@@ -35,7 +38,7 @@ Unofficial fan tool, not affiliated with DragDropGames.
 | **Research** | The research tree of version 1.1 with all 47 projects: what each one unlocks, needs and leads to; finish them one by one (with the projects they need and the matching upgrades) or all at once; the world's difficulty |
 | **Vehicles** | Upgrade levels of every owned vehicle (Tuned Motors, Big Hopper, Turbo Kit, Cruise Control, Suction Control, Quick Release, Floodlights), all to max, remove a vehicle |
 | **Objects** | Everything placed in the world with type and position; remove J.O.O.N.A.S., robot vacuums Mk I/II and packagers together with their storage |
-| **Storage** | Contents of the silo, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
+| **Storage** | Contents of the unloading docks, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
 | **Achievements** | All 52 achievements with description and date; mark one or all, the game unlocks them at its next start |
 | **Backups** | Automatic, complete backup before every save (terrain files included), manual backup, restore any backup |
 | **Raw data** | Export the decompressed save as `.bin` (hex editing) and import it again |
@@ -141,11 +144,11 @@ A separate Linux build, made on request of a user. The automatic backups work th
 
 | Version | Linux status |
 |---------|--------------|
-| 3.2.0, 3.1.0, 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
+| 3.2.1, 3.2.0, 3.1.0, 3.0.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
 | 2.2.0, 2.1.0 | ☐ not tested yet |
 | 2.0.1 | ☑ works, reported by Linux players on Steam |
 
-**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.2.0, the box above gets ticked.
+**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 3.2.1, the box above gets ticked.
 
 1. Download `MoonSweeperEditor-linux-x64.tar.gz` from the [latest release](../../releases/latest).
 2. Close the game, then:

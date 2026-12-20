@@ -46,6 +46,11 @@ public sealed class Canister
     public required string Key { get; init; }
     public double Amount { get; set; }
     public double Capacity { get; set; }
+    /// <summary>
+    /// Added by the editor for a dust collector the game has not stored anything for yet. Written only once it holds
+    /// something, so an untouched save stays byte-identical.
+    /// </summary>
+    public bool Added { get; init; }
 }
 
 public sealed class ToolLevel
@@ -431,6 +436,7 @@ public sealed class SessionData
         n = r.Count(1_000_000);
         for (int k = 0; k < n; k++)
             Canisters.Add(new Canister { Key = r.Text(), Amount = r.F64(), Capacity = r.F64() });
+        AddMissingCollectorSilos();
 
         EndSection(r, 13);
 
@@ -527,6 +533,23 @@ public sealed class SessionData
     // if there is not exactly one, vehicles are left alone. Upgrade levels such as 1 0 0 0 at the end of a record look like
     // the count of a list of one that starts with the next vehicle, so the inside of a list that was found is skipped.
     const int MaxVehicles = 4096, MaxVehicleUpgrades = 16, MaxVehicleLevel = 20;
+
+    /// <summary>
+    /// The game keeps a dust collector's silo as canisters "garagesilo/&lt;id&gt;/&lt;owner&gt;" and writes the first one
+    /// only when a vehicle is unloaded there, so a collector that was never used has none. One is added here (empty)
+    /// to make it fillable; it has the same form as the entries the game writes itself.
+    /// </summary>
+    void AddMissingCollectorSilos()
+    {
+        foreach (var o in Objects)
+        {
+            double capacity = GameData.CollectorSiloCapacity(o.Kind);
+            if (capacity <= 0) continue;
+            string prefix = "garagesilo/" + o.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/";
+            if (Canisters.Any(c => c.Key.StartsWith(prefix, StringComparison.Ordinal))) continue;
+            Canisters.Add(new Canister { Key = prefix + "local", Capacity = capacity, Added = true });
+        }
+    }
 
     /// <summary>True if the save has vehicle hoppers but the vehicle list was not recognised.</summary>
     public bool VehiclesUnread => Vehicles.Count == 0 && Canisters.Any(c => c.Key.StartsWith("garage/", StringComparison.Ordinal));
@@ -636,6 +659,7 @@ public sealed class SessionData
             var deletedObjects = Objects.Where(o => o.Delete).ToList();
             var deletedHoppers = Vehicles.Where(v => v.Delete).Select(v => v.HopperKey).ToHashSet();
             var canisters = Canisters
+                .Where(c => !(c.Added && c.Amount <= 0))
                 .Where(c => !deletedHoppers.Contains(c.Key) && !deletedObjects.Any(o => o.OwnsCanister(c.Key)))
                 .ToList();
             w.Write(canisters.Count);

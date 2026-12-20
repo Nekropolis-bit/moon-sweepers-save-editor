@@ -13,7 +13,7 @@
     <AssemblyName>MoonSweeperEditor</AssemblyName>
     <RootNamespace>MoonSweeperEditor</RootNamespace>
     <Product>Moon Sweepers Savegame Editor (Linux)</Product>
-    <Version>3.2.0</Version>
+    <Version>3.2.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>

@@ -370,6 +370,9 @@ public static class GameData
     public static bool IsGameTool(string id) => Tools.Any(t => t.Id == id);
     public static bool IsGameNode(string id) => Nodes.Any(n => n.Id == id);
 
+    /// <summary>Silo size of a dust collector (where vehicles are unloaded) by structure kind; 0 for other kinds.</summary>
+    public static double CollectorSiloCapacity(int kind) => kind switch { 212 => 6000, 213 => 12000, _ => 0 };
+
     /// <summary>Loc key of the storage type behind a canister key such as "robot/12".</summary>
     public static string CanisterKindKey(string key) => key.Split('/')[0] switch
     {
