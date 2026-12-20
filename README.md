@@ -93,7 +93,7 @@ Notes:
 - Container levels of tools go from 0 to 3. Research only allows buying an upgrade in the game; the editor sets the matching upgrades together with the research (switch on the Research page). Each upgrade node goes up to the game's own maximum; the game lowers anything above when loading.
 - Vehicles are bought in the game; the editor only changes their upgrade levels or removes them (no refund).
 - Other placed objects (solar panels, presses, pressure chambers, capsule catchers, garages) are listed on the Objects page but locked, because they have more save data that is not fully known yet.
-- Achievements are not part of a save. The game keeps its own list of reached ones (Windows registry, under Proton in `user.reg` of the prefix) and reports what Steam does not have yet right after it starts. The editor only changes that list, with the game closed; it never connects to Steam. Marked achievements can be taken back until the game starts, after that they stay on your Steam profile. They are not earned by playing and Valve does not officially allow that, so use this page at your own risk.
+- Achievements are not part of a save. The game keeps its own list of reached ones (Windows registry, under Proton in `user.reg` of the prefix) and reports what Steam does not have yet right after it starts. The editor only changes that list, with the game closed; it never connects to Steam. Marked achievements can be taken back until the game starts, after that they stay on your Steam profile.
 - `slot.json` is only the main-menu preview. The editor updates its `dollars`; play time there is overwritten by the game.
 
 ## Antivirus deleted or blocked the exe
